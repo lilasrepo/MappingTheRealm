@@ -82,42 +82,8 @@ internal static class FishingAreas
             .ToArray();
     }
 
-    internal static Spot[] ReadMissionSpots(GameData data, TerritoryType territory)
-    {
-        if (territory.Map.ValueNullable is not { SizeFactor: > 0 } map ||
-            data.GetExcelSheet<WKSTerritoryInfo>(Language.English) is not { } territories ||
-            data.GetExcelSheet<WKSMissionUnit>(Language.English) is not { } missions)
-            return [];
-
-        var planet = territories.FirstOrDefault(row => row.TerritoryType.RowId == territory.RowId);
-        if (planet.RowId == 0) return [];
-        var scale = map.SizeFactor / 100f;
-        var spots = new Dictionary<uint, Spot>();
-        var ambiguous = new HashSet<uint>();
-        foreach (var mission in missions)
-        {
-            var missionPlanet = mission.RowId switch { 0 => -1, <= 544 => 0, <= 1039 => 1, <= 1369 => 2, _ => 3 };
-            if (missionPlanet != planet.Unknown5 || !mission.ClassJobCategory.Any(job => job.ValueNullable?.FSH == true) ||
-                mission.PlaceName.ValueNullable is not { } place)
-                continue;
-            var name = place.Name.ExtractText();
-            if (string.IsNullOrWhiteSpace(name)) continue;
-
-            foreach (var objective in mission.MissionToDo.Take(3))
-            {
-                if (objective.ValueNullable is not { } task || task.MapMarker.RowId == 0) continue;
-                if (task.MissionType != 10 && task.MapMarker.ValueNullable is { Radius: > 0 } marker)
-                {
-                    var area = new MapCircle((marker.X - 1024f) / scale - map.OffsetX,
-                        (marker.Y - 1024f) / scale - map.OffsetY, marker.Radius / scale);
-                    if (!spots.TryAdd(marker.RowId, new(marker.RowId, name, [], area)) && spots[marker.RowId].Name != name)
-                        ambiguous.Add(marker.RowId);
-                }
-                break;
-            }
-        }
-        return spots.Values.Where(spot => !ambiguous.Contains(spot.Id)).OrderBy(spot => spot.Id).ToArray();
-    }
+    // TODO(api13): WKSMissionToDo has no MapMarker column at game 7.2/7.3.
+    internal static Spot[] ReadMissionSpots(GameData data, TerritoryType territory) => [];
 
     internal static Spot[] ReadTerritorySpots(TerritoryType territory) => territory.TerritoryIntendedUse.RowId == 60
         ? Svc.Data.GameData is { } data ? ReadMissionSpots(data, territory) : []

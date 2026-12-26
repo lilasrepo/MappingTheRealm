@@ -10,7 +10,7 @@ namespace MappingTheRealm.WorldTravel;
 internal partial class MappingNavigator
 {
     internal bool IsSummoningBell(uint objectId) =>
-        _eobjSheet.TryGetRow(objectId, out var row) && row.Data.RowId == 0xB0220;
+        _eobjSheet.TryGetRow(objectId, out var row) && row.Data == 0xB0220;
 
     private static float GateHeight(float center, float half, PopRange? arrival) =>
         arrival?.Location is { } location

@@ -10,6 +10,7 @@ using FFXIVClientStructs.FFXIV.Common.Lua;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using InteropGenerator.Runtime;
 using Lumina.Text.ReadOnly;
+using AtkValueType = FFXIVClientStructs.FFXIV.Component.GUI.ValueType;
 
 namespace MappingTheRealm.WorldTravel.GameInterop;
 
@@ -19,6 +20,9 @@ internal static unsafe class AddonRuntime
         "48 83 B9 78 3F 00 00 00 48 8B C1 75 07 8B 81 88 3F 00 00 C3";
     private static readonly string ResumeActiveEventSignature =
         "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 83 B9 78 3F 00 00 00 49 8B F8 48 8B F2";
+    private const string SelectWardSignature =
+        "E8 ?? ?? ?? ?? EB ?? BA ?? ?? ?? ?? EB ?? BA ?? ?? ?? ?? EB ?? 48 8B CE";
+    private static delegate* unmanaged<TcAgentHousingPortal*, int, void> selectWard;
     private static readonly object MoonTravelInteropGate = new();
     private static delegate* unmanaged<EventFramework*, uint> getActiveEventId;
     private static delegate* unmanaged<EventFramework*, int*, nuint, void> resumeActiveEvent;
@@ -39,12 +43,12 @@ internal static unsafe class AddonRuntime
             var scripted = MappingNavigator.IsScriptedQuestWarp(warpId) && warp.QuestMenuTitle is null;
             if (!scripted && TryGetAddon(WarpSelectString, out AddonSelectString* selectString) && IsReady(&selectString->AtkUnitBase))
             {
-                if (SelectEntry(selectString->PopupMenu.EntryNames, selectString->PopupMenu.EntryCount,
+                if (SelectEntry(selectString->PopupMenu.PopupMenu.EntryNames, selectString->PopupMenu.PopupMenu.EntryCount,
                         warp.QuestMenuTitle ?? navigator.GetWarpMenuText(warp), &selectString->AtkUnitBase))
                     return 1;
 
                 if (MappingNavigator.IsOccultCrescentWarp(warpId) &&
-                    SelectEntry(selectString->PopupMenu.EntryNames, selectString->PopupMenu.EntryCount,
+                    SelectEntry(selectString->PopupMenu.PopupMenu.EntryNames, selectString->PopupMenu.PopupMenu.EntryCount,
                         navigator.OccultCrescentConfirmText, &selectString->AtkUnitBase))
                     return 2;
 
@@ -52,7 +56,7 @@ internal static unsafe class AddonRuntime
             }
 
             if (!scripted && TryGetAddon(WarpSelectIconString, out AddonSelectIconString* selectIcon) && IsReady(&selectIcon->AtkUnitBase))
-                return SelectEntry(selectIcon->PopupMenu.EntryNames, selectIcon->PopupMenu.EntryCount,
+                return SelectEntry(selectIcon->PopupMenu.PopupMenu.EntryNames, selectIcon->PopupMenu.PopupMenu.EntryCount,
                     warp.QuestMenuTitle ?? navigator.GetWarpMenuText(warp), &selectIcon->AtkUnitBase) ? 1 : 0;
 
             if (!warp.DestinationInn && TryGetAddon(WarpSelectYesNo, out AddonSelectYesno* yesNo) &&
@@ -87,7 +91,7 @@ internal static unsafe class AddonRuntime
 
         if (TryGetAddon(WarpSelectString, out AddonSelectString* menu) && IsReady(&menu->AtkUnitBase))
         {
-            if (SelectEntry(menu->PopupMenu.EntryNames, menu->PopupMenu.EntryCount, placeName, &menu->AtkUnitBase))
+            if (SelectEntry(menu->PopupMenu.PopupMenu.EntryNames, menu->PopupMenu.PopupMenu.EntryCount, placeName, &menu->AtkUnitBase))
                 return 1;
             menu->AtkUnitBase.FireCallbackInt(-1);
             return -5;
@@ -106,7 +110,7 @@ internal static unsafe class AddonRuntime
         return 0;
     }
 
-    internal static byte? ResolveAethernetIndex(AgentTelepotTownData* data, uint destination, uint? sourceId)
+    internal static byte? ResolveAethernetIndex(TcTelepotTownData* data, uint destination, uint? sourceId)
     {
         var entries = data->Entries;
         var count = Math.Min(data->AetheryteCount, entries.Length);
@@ -154,7 +158,7 @@ internal static unsafe class AddonRuntime
                 (sourceId.HasValue && !agent->IsAddonReady()))
                 return 0;
 
-            if (ResolveAethernetIndex(agent->Data, destination, sourceId) is not { } index)
+            if (ResolveAethernetIndex((TcTelepotTownData*)agent->Data, destination, sourceId) is not { } index)
                 return -2;
             agent->TeleportToAetheryte(index);
             return 1;
@@ -178,7 +182,7 @@ internal static unsafe class AddonRuntime
                 if (text is null || !TryGetAddon("SelectString"u8, out AddonSelectString* menu) || !IsReady(&menu->AtkUnitBase))
                     return 0;
                 var leave = ReadEntryText(text->GetAddonText(6403));
-                return SelectEntry(menu->PopupMenu.EntryNames, menu->PopupMenu.EntryCount, leave, &menu->AtkUnitBase) ? 1 : 0;
+                return SelectEntry(menu->PopupMenu.PopupMenu.EntryNames, menu->PopupMenu.PopupMenu.EntryCount, leave, &menu->AtkUnitBase) ? 1 : 0;
             }
 
             if (action == 0)
@@ -193,21 +197,21 @@ internal static unsafe class AddonRuntime
 
                 if (TryGetAddon("SelectIconString"u8, out AddonSelectIconString* selectIcon) &&
                     IsReady(&selectIcon->AtkUnitBase) &&
-                    SelectHousingEntry(selectIcon->PopupMenu.EntryNames, selectIcon->PopupMenu.EntryCount,
+                    SelectHousingEntry(selectIcon->PopupMenu.PopupMenu.EntryNames, selectIcon->PopupMenu.PopupMenu.EntryCount,
                         navigator.HousingAethernetMenuText, districtName, &selectIcon->AtkUnitBase))
                     return 1;
 
                 if (TryGetAddon("SelectString"u8, out AddonSelectString* selectString) &&
                     IsReady(&selectString->AtkUnitBase) &&
-                    SelectHousingEntry(selectString->PopupMenu.EntryNames, selectString->PopupMenu.EntryCount,
+                    SelectHousingEntry(selectString->PopupMenu.PopupMenu.EntryNames, selectString->PopupMenu.PopupMenu.EntryCount,
                         navigator.HousingAethernetMenuText, districtName, &selectString->AtkUnitBase))
                     return 1;
 
                 return 0;
             }
 
-            var portal = AgentHousingPortal.Instance();
-            if (portal == null || !portal->IsAgentActive() || portal->TerritoryType != territoryId ||
+            var portal = TcAgentHousingPortal.Instance();
+            if (portal == null || !portal->AgentInterface.IsAgentActive() || portal->TerritoryType != territoryId ||
                 action != 1 && portal->SelectedWardIndex != wardIndex)
                 return 0;
 
@@ -228,7 +232,14 @@ internal static unsafe class AddonRuntime
 
             if (action == 1)
             {
-                portal->SelectWard((int)wardIndex);
+                // porting-note(api13): CS 6966 has no AgentHousingPortal.SelectWard; same function on both clients.
+                if (selectWard == null)
+                {
+                    var call = FindSignature(SelectWardSignature);
+                    if (call == 0) return -100;
+                    selectWard = (delegate* unmanaged<TcAgentHousingPortal*, int, void>)(call + 5 + *(int*)(call + 1));
+                }
+                selectWard(portal, (int)wardIndex);
                 return 2;
             }
 
@@ -274,7 +285,7 @@ internal static unsafe class AddonRuntime
                 foreach (uint row in (ReadOnlySpan<uint>)[6, 18, 2])
                 {
                     if (row == 2 && planetId != 0) continue;
-                    if (SelectEntry(selectString->PopupMenu.EntryNames, selectString->PopupMenu.EntryCount,
+                    if (SelectEntry(selectString->PopupMenu.PopupMenu.EntryNames, selectString->PopupMenu.PopupMenu.EntryCount,
                         navigator.MoonTravelMenuText(row), &selectString->AtkUnitBase))
                         return 1;
                 }
@@ -320,7 +331,7 @@ internal static unsafe class AddonRuntime
             var title = navigator.GetEventPathMoveTitle(rideId);
             if (string.IsNullOrEmpty(title)) return -2;
             if (TryGetAddon("SelectString"u8, out AddonSelectString* select) && IsReady(&select->AtkUnitBase))
-                return SelectEntry(select->PopupMenu.EntryNames, select->PopupMenu.EntryCount,
+                return SelectEntry(select->PopupMenu.PopupMenu.EntryNames, select->PopupMenu.PopupMenu.EntryCount,
                     title, &select->AtkUnitBase) ? 1 : 0;
             if (TryGetAddon("SelectYesno"u8, out AddonSelectYesno* yesNo) && IsReady(&yesNo->AtkUnitBase))
             {

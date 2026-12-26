@@ -25,8 +25,6 @@ public sealed class RouteFollower : IDisposable
     private bool manualInput;
     private float walkRemaining;
     private float stationarySeconds;
-    private WalkOscillation oscillation;
-    private bool triedSideStep;
     private Vector3? detour;
 
     internal RouteCursor Cursor => route;
@@ -629,8 +627,6 @@ public sealed class RouteFollower : IDisposable
     private void ResetDetour()
     {
         stationarySeconds = 0;
-        oscillation = default;
-        triedSideStep = false;
         detour = null;
     }
 
@@ -649,38 +645,31 @@ public sealed class RouteFollower : IDisposable
         if (stationarySeconds <= 0 || remaining < walkRemaining - .2f)
         {
             walkRemaining = remaining;
-            oscillation = default;
-            if (stationarySeconds > 0)
-            {
-                stationarySeconds = 0;
-                triedSideStep = false;
-            }
+            if (stationarySeconds > 0) stationarySeconds = 0;
         }
         stationarySeconds += frame.Seconds;
-        var bouncing = !Riding && oscillation.Observe(from - (lastPosition ?? from));
         if (stationarySeconds < .35f) return target;
         var delta = waypoint - from;
         if (remaining < .5f || MathF.Abs(delta.Y) > remaining * .6f ||
             territory.Ground is not { } ground || ground.WalkSnapshot(territory.CurrentKey) is not { } mesh)
             return target;
-        var retry = route.CanRetry && route.AllowStallRetry && !route.HasTransfers &&
-            NavigationPreferences.Current.Movement.RetryOnStall;
-        var offMesh = retry && mesh.Locator.Locate(from, GroundTiles.Body.StepHeight) == MappingTheRealm.Ground.PolyRef.None;
+        var offMesh = route.CanRetry && route.AllowStallRetry && !route.HasTransfers &&
+            NavigationPreferences.Current.Movement.RetryOnStall &&
+            mesh.Locator.Locate(from, GroundTiles.Body.StepHeight) == MappingTheRealm.Ground.PolyRef.None;
         if (!offMesh && stationarySeconds < .8f) return target;
         stationarySeconds = -1;
         var end = delta.LengthSquared() > 4 ? from + Vector3.Normalize(delta) * 2 : waypoint;
         var extent = new Vector3(3);
         if (ground.Collision(new(from - extent, from + extent)) is not { } body) return target;
-        if (bouncing && triedSideStep || GroundRoutes.Detour(mesh.Locator, body, from, end, bouncing) is not { } corner)
+        if (GroundRoutes.Detour(mesh.Locator, body, from, end) is not { } corner)
         {
-            if (bouncing && retry || offMesh && !body.SweepClear(from, end))
+            if (offMesh && !body.SweepClear(from, end))
             {
-                NavigationRecording.Active?.Record(bouncing ? "Repeated reversals" : "Blocked off mesh", $"{from} toward {waypoint}");
+                NavigationRecording.Active?.Record("Blocked off mesh", $"{from} toward {waypoint}");
                 Interrupt(stalled: true);
             }
             return target;
         }
-        triedSideStep = bouncing;
         Waypoint[] path = [new(from), new(corner), new(end)];
         if (territory.Blocked(from, path, false) || territory.Query?.CrossedExitRange(path, end) != null ||
             territory.Query?.UnwantedRide(path, end) != null)

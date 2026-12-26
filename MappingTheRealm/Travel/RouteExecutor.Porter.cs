@@ -6,6 +6,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using Lumina.Text.ReadOnly;
+using AtkValueType = FFXIVClientStructs.FFXIV.Component.GUI.ValueType;
 
 namespace MappingTheRealm;
 
@@ -87,8 +88,8 @@ internal sealed partial class RouteExecutor
     private static unsafe string ReadYesNoPrompt(AddonSelectYesno* addon)
     {
         if (addon->AtkValuesCount == 0 || addon->AtkValues is null) return string.Empty;
-        var prompt = addon->StandardTypedAtkValues->PromptText;
-        return (prompt.Type & AtkValueType.TypeMask) is AtkValueType.String or AtkValueType.ConstString
+        var prompt = addon->AtkValues[0];
+        return (prompt.Type & AtkValueType.TypeMask) is AtkValueType.String or AtkValueType.String8
             ? ReadPorterText((byte*)prompt.String)
             : string.Empty;
     }
@@ -107,10 +108,10 @@ internal sealed partial class RouteExecutor
 
     internal static unsafe bool TrySelectMenuEntry(AddonSelectString* addon, string expected, StringComparison comparison = StringComparison.Ordinal)
     {
-        if (expected.Length == 0 || addon->PopupMenu.EntryNames is null) return false;
-        for (var i = 0; i < addon->PopupMenu.EntryCount; i++)
+        if (expected.Length == 0 || addon->PopupMenu.PopupMenu.EntryNames is null) return false;
+        for (var i = 0; i < addon->PopupMenu.PopupMenu.EntryCount; i++)
         {
-            if (!ReadPorterText((byte*)addon->PopupMenu.EntryNames[i]).Equals(expected, comparison))
+            if (!ReadPorterText((byte*)addon->PopupMenu.PopupMenu.EntryNames[i]).Equals(expected, comparison))
                 continue;
             AddonHelper.Select(&addon->AtkUnitBase, i);
             return true;

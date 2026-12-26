@@ -44,7 +44,7 @@ internal static class DiscoveryCatalog
                 .Select(current => (Current: current.RowId, Territory: set.Territory.RowId)))
             .Distinct().ToLookup(current => current.Current);
         var objects = Sheet<EObj>(data)
-            .Where(obj => placed.Contains(obj.Data.RowId)).ToDictionary(obj => obj.RowId, obj => obj.Data.RowId);
+            .Where(obj => placed.Contains(obj.Data)).ToDictionary(obj => obj.RowId, obj => obj.Data);
         var locations = Sheet<Level>(data).Where(level => objects.ContainsKey(level.Object.RowId))
             .ToLookup(level => (level.Territory.RowId, Current: objects[level.Object.RowId]));
         foreach (var group in placed)
@@ -56,7 +56,6 @@ internal static class DiscoveryCatalog
 
     private static IEnumerable<DiscoveryDestination> ReadVistas(GameData data)
     {
-        var weather = Sheet<Weather>(data);
         var counts = new Dictionary<uint, int>();
         foreach (var vista in Sheet<Adventure>(data).OrderBy(row => row.RowId))
         {
@@ -67,8 +66,8 @@ internal static class DiscoveryCatalog
             yield return new(vista.RowId, level.Territory.RowId, MapId(level), Position(level),
                 Math.Max(level.Radius, 0.75f), vista.Name.ExtractText(),
                 Emote: vista.Emote.ValueNullable?.Name.ExtractText(), StartTime: vista.MinTime, EndTime: vista.MaxTime,
-                Weather: vista.Unknown0 == 0 ? null : weather.GetRowOrDefault(vista.Unknown0)?.Name.ExtractText(),
-                WeatherId: vista.Unknown0, LogNumber: number, EmoteId: checked((ushort)vista.Emote.RowId));
+                // TODO(api13): Adventure has no weather column at game 7.2/7.3.
+                Weather: null, WeatherId: 0, LogNumber: number, EmoteId: checked((ushort)vista.Emote.RowId));
         }
     }
 

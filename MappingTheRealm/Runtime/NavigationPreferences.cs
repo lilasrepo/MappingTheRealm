@@ -31,8 +31,6 @@ internal sealed class NavigationPreferences
 
 internal sealed class DisplayPreferences
 {
-    internal bool DetailedStatusHud;
-    internal bool UseDtrBar;
     internal bool ShowWaypoints;
     internal bool ShowCollision;
     internal bool ShowFishingOnGameMap;
@@ -70,6 +68,7 @@ internal sealed class MovementPreferences
 internal sealed class FlightPreferences
 {
     internal float Randomness = 1f;
+    internal int BuildCores = 1;
 }
 
 internal readonly record struct RemoteWalkSettings(uint[] Disabled, bool Jumps, int Workers);
@@ -84,11 +83,11 @@ internal sealed class GroundPreferences
     internal float MaxDrop = 9f;
     internal bool AutomaticDropLimit = true;
     internal int BuildThreads;
-    internal static int FirstInstallWorkerCount => Math.Max(1, Environment.ProcessorCount / 2);
-    internal static int AutomaticWorkerCount => Math.Max(1, Environment.ProcessorCount - 1);
+    // porting-note(TC): upstream uses every core but one; that load crashed a client on an unstable CPU.
+    private const int DefaultWorkers = 4;
     internal int WorkerCount => BuildThreads > 0
         ? Math.Min(BuildThreads, Environment.ProcessorCount)
-        : AutomaticWorkerCount;
+        : Math.Clamp(Environment.ProcessorCount - 1, 1, DefaultWorkers);
     internal bool LowestPriority;
     internal bool ReleaseMemoryAfterBuild;
 }

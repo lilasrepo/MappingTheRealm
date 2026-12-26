@@ -22,27 +22,13 @@ internal sealed partial class StatusHud
         private long ended;
         internal uint Territory;
         internal string Zone = "", Phase = "", Detail = "";
-        internal MeshWork Work;
-        internal string SimpleTitle => L.T(Phase == "Queued" ? "Build queued" : Work switch
-        {
-            MeshWork.Building => "Building meshes",
-            MeshWork.Updating => "Updating meshes",
-            _ => "Loading meshes"
-        });
-        internal string DetailedTitle => Phase == "Queued" ? L.T(Phase) : string.Format(
-            System.Globalization.CultureInfo.CurrentCulture, L.T(Work switch
-            {
-                MeshWork.Building => "Building {0}",
-                MeshWork.Updating => "Updating {0}",
-                _ => "Loading {0}"
-            }), L.T(Phase));
         internal float Fraction;
         internal int Index, Total;
         internal bool Running => clock.IsRunning;
         internal bool Visible => Running || ended != 0 && Stopwatch.GetElapsedTime(ended).TotalSeconds < 2;
         internal string Time => Clock(clock.Elapsed);
 
-        internal void Show(uint territory, string phase, float fraction, string detail = "", MeshWork work = MeshWork.Loading)
+        internal void Show(uint territory, string phase, float fraction, string detail = "")
         {
             if (!Running || Territory != territory)
             {
@@ -52,7 +38,6 @@ internal sealed partial class StatusHud
             }
             else if (Phase != phase) clock.Restart();
             Phase = phase;
-            Work = work;
             Fraction = Math.Clamp(fraction, -1, 1);
             Detail = detail;
         }
@@ -73,9 +58,7 @@ internal sealed partial class StatusHud
         var here = Svc.ClientState.TerritoryType;
         var progress = nav.LoadTaskProgress;
         if (progress >= 0)
-            flight.Show(here, "Flight", progress, work: nav.FlightWork);
-        else if (nav.RefreshingLayout)
-            flight.Show(here, "Flight", -1, work: MeshWork.Updating);
+            flight.Show(here, "Flight", progress);
         else flight.End();
 
         var fishing = mesh.FishingProgress;
@@ -98,22 +81,22 @@ internal sealed partial class StatusHud
         else if (mesh.BackgroundProgress is { } tiles)
             ShowMesh(queue, territory, tiles, mesh.BackgroundFishingProgress);
         else if (mesh.BackgroundPhase == "Flight")
-            queue.Show(territory, "Flight", mesh.BackgroundFlightProgress, work: mesh.BackgroundFlightWork);
+            queue.Show(territory, "Flight", mesh.BackgroundFlightProgress);
         else
-            queue.Show(territory, "Zone data", -1, mesh.BackgroundPhase ?? "");
+            queue.Show(territory, "Building", -1, mesh.BackgroundPhase ?? "");
     }
 
     private static void ShowMesh(BuildRow row, uint territory, MeshProgress tiles, FishingBuildActivity.Snapshot? fishing)
     {
         if (fishing is { Finished: false } f)
-            row.Show(territory, "Fishing", f.Total > 0 ? (float)f.Done / f.Total : -1, f.Stage, MeshWork.Updating);
+            row.Show(territory, "Fishing", f.Total > 0 ? (float)f.Done / f.Total : -1, f.Stage);
         else if (tiles.Phase == MeshPhase.Ready)
-            row.Show(territory, "Ground", -1, work: tiles.Work);
+            row.Show(territory, "Zone data", -1);
         else
         {
             bool jumps = tiles.WalkReadySeconds >= 0;
-            var fraction = jumps ? tiles.TransferFraction : tiles.Total > 0 ? (float)tiles.Meshed / tiles.Total : -1;
-            row.Show(territory, jumps ? "Jumps" : "Ground", fraction, work: tiles.Work);
+            int done = jumps ? tiles.Done : tiles.Meshed;
+            row.Show(territory, jumps ? "Jumps" : "Ground", tiles.Total > 0 ? (float)done / tiles.Total : -1);
         }
     }
 
@@ -123,10 +106,10 @@ internal sealed partial class StatusHud
         var size = new Vector2(Px(400), Px(34));
         var end = start + size;
         var draw = ImGui.GetWindowDrawList();
-        var label = Detailed ? row.DetailedTitle : row.SimpleTitle;
-        if (Detailed && row.Zone.Length > 0) label += $" · {row.Zone}";
-        if (Detailed && row == queue) label = $"{row.Index}/{row.Total}  {label}";
-        var info = !Detailed ? string.Empty : row.Running && row.Fraction >= 0 ? $"{row.Fraction * 100:F0}%   {row.Time}" : row.Time;
+        var label = L.T(row.Phase);
+        if (row.Zone.Length > 0) label += $" · {row.Zone}";
+        if (row == queue) label = $"{row.Index}/{row.Total}  {label}";
+        var info = row.Running && row.Fraction >= 0 ? $"{row.Fraction * 100:F0}%   {row.Time}" : row.Time;
         var y = start.Y + (size.Y - ImGui.GetTextLineHeight()) / 2;
         var right = end.X - Px(16) - ImGui.CalcTextSize(info).X;
         draw.AddRectFilled(start, end, U32(Pane), size.Y / 2);
@@ -138,7 +121,7 @@ internal sealed partial class StatusHud
         Bold(draw, new Vector2(start.X + size.Y, y), Text, label);
         draw.PopClipRect();
         draw.AddText(new Vector2(right, y), U32(Accent), info);
-        if (Detailed && row.Running && row.Fraction > 0)
+        if (row.Running && row.Fraction > 0)
         {
             var left = new Vector2(center.X, end.Y - Px(3));
             var filled = new Vector2(center.X + (size.X - size.Y) * row.Fraction, end.Y - Px(1));

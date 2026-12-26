@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -183,14 +183,14 @@ public static class VoxelSearch
 
         private Vector3 NextPoint()
         {
-            var forward = Vector3.GreaterThan(_delta, Vector3.Zero);
-            var face = Vector3.ConditionalSelect(forward, _high, _low);
-            var parallel = Vector3.Equals(_delta, Vector3.Zero);
-            var divisor = Vector3.ConditionalSelect(parallel, Vector3.One, _delta);
-            var crossing = Vector3.ConditionalSelect(parallel, new Vector3(float.MaxValue), (face - _origin) / divisor);
-            if (Vector3.EqualsAll(crossing, crossing))
+            var forward = VectorCompat.GreaterThan(_delta, Vector3.Zero);
+            var face = VectorCompat.ConditionalSelect(forward, _high, _low);
+            var parallel = VectorCompat.Equals(_delta, Vector3.Zero);
+            var divisor = VectorCompat.ConditionalSelect(parallel, Vector3.One, _delta);
+            var crossing = VectorCompat.ConditionalSelect(parallel, new Vector3(float.MaxValue), (face - _origin) / divisor);
+            if (VectorCompat.EqualsAll(crossing, crossing))
             {
-                float nearest = float.MinNative(float.MinNative(crossing.X, crossing.Y), float.MinNative(crossing.Z, 1));
+                float nearest = VectorCompat.MinNative(VectorCompat.MinNative(crossing.X, crossing.Y), VectorCompat.MinNative(crossing.Z, 1));
                 if (nearest > _fraction) _fraction = nearest;
             }
             else
@@ -201,12 +201,12 @@ public static class VoxelSearch
             var sample = _origin + _fraction * _delta;
             var lower = _low + _inset;
             var upper = _high - _inset;
-            var point = Vector3.EqualsAll(sample, sample) && Vector3.EqualsAll(lower, lower) && Vector3.EqualsAll(upper, upper)
+            var point = VectorCompat.EqualsAll(sample, sample) && VectorCompat.EqualsAll(lower, lower) && VectorCompat.EqualsAll(upper, upper)
                 ? Vector3.ClampNative(sample, lower, upper)
                 : Vector3.Clamp(sample, lower, upper);
-            var tied = Vector3.LessThanOrEqual(crossing, new Vector3(_fraction + 1e-5f));
-            var beyond = Vector3.ConditionalSelect(forward, _high + _step, _low - _step);
-            return Vector3.ConditionalSelect(tied, beyond, point);
+            var tied = VectorCompat.LessThanOrEqual(crossing, new Vector3(_fraction + 1e-5f));
+            var beyond = VectorCompat.ConditionalSelect(forward, _high + _step, _low - _step);
+            return VectorCompat.ConditionalSelect(tied, beyond, point);
         }
 
         private readonly PathfindLoopException Stalled() => new(_start, _end, _origin, _target);

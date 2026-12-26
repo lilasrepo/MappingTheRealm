@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
@@ -7,6 +7,7 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Excel.Sheets;
 using System.Text.RegularExpressions;
+using AtkValueType = FFXIVClientStructs.FFXIV.Component.GUI.ValueType;
 
 namespace MappingTheRealm;
 
@@ -22,7 +23,7 @@ internal static unsafe class TravelPlayer
         {
             var player = PlayerState.Instance();
             var zone = TerritoryInfo.Instance();
-            return player != null && zone != null && player->CanFly && !zone->FlyingDisabled;
+            return player != null && zone != null && player->CanFly && !MappingTheRealm.WorldTravel.GameInterop.TcInterop.FlyingDisabled(zone);
         }
     }
 

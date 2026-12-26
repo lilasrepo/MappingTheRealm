@@ -273,7 +273,7 @@ public sealed class Outlines
         foreach (var r in loop)
         {
             var chain = outlines.Chains[r.Chain];
-            var edges = r.Reversed ? chain.Edges.Reverse() : chain.Edges;
+            var edges = r.Reversed ? Enumerable.Reverse(chain.Edges) : chain.Edges;
             foreach (var e in edges)
             {
                 var (a, b) = Corners(grid, e);

@@ -13,6 +13,7 @@ using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using MappingTheRealm.WorldTravel.GameInterop;
 using TravelCost = MappingTheRealm.WorldTravel.MappingNavigator.TravelCostModel;
+using AtkValueType = FFXIVClientStructs.FFXIV.Component.GUI.ValueType;
 
 namespace MappingTheRealm;
 
@@ -280,7 +281,7 @@ internal sealed partial class RouteExecutor
         if (values[41].Type != AtkValueType.UInt || index >= values[41].UInt) return false;
         var row = values + 42 + 12 * index;
         if (row[0].Type != AtkValueType.UInt || row[3].Type != AtkValueType.String ||
-            row[4].Type != AtkValueType.ConstString || !int.TryParse(ReadPorterText((byte*)row[3].String),
+            row[4].Type != AtkValueType.String8 || !int.TryParse(ReadPorterText((byte*)row[3].String),
                 NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number != room) return false;
         if (!HousingWarpUi.CanVisitRoom(row[0].UInt))
         {

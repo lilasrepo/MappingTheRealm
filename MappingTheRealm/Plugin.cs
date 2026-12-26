@@ -13,7 +13,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly RealmWindow window;
 
     public Plugin(IDalamudPluginInterface dalamud)
-    {
+    { TcMenu.Init(dalamud);
         var allocatedAtLoad = GC.GetTotalAllocatedBytes(false);
         var initAllocated = GC.GetAllocatedBytesForCurrentThread();
         var initStart = Stopwatch.GetTimestamp();

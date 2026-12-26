@@ -22,15 +22,16 @@ internal static class RideTable
         }
 
         var grades = new Dictionary<uint, (ushort Festival, ushort Phase)>();
+        // porting-note(api13): both of these sheets have one flag column less before these fields than in game 7.5.
         foreach (var row in excel.GetSheet<RawRow>(null, "WKSDevGrade"))
-            grades[row.RowId] = ((ushort)Number(row, 7), (ushort)Number(row, 8));
+            grades[row.RowId] = ((ushort)Number(row, 6), (ushort)Number(row, 7));
         var conditions = excel.GetSheet<RawRow>(null, "EventExtraConditionSet");
         foreach (var row in excel.GetSheet<RawRow>(null, "EventMountGimmickPathMove"))
         {
             var trigger = Number(row, 0);
-            if (trigger == 0 || row.ReadColumn(9) is not true)
+            if (trigger == 0 || row.ReadColumn(8) is not true)
                 continue;
-            var condition = conditions.GetRow(Number(row, 6));
+            var condition = conditions.GetRow(Number(row, 5));
             if (Number(condition, 0) != DevelopmentGrade)
                 continue;
             var grade = Number(condition, 1);

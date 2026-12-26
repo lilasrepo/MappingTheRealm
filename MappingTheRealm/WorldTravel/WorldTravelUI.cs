@@ -64,9 +64,9 @@ internal sealed partial class WorldTravelUI(
         ImGui.InputTextWithHint("##world", "Search world or data center", ref worldSearch, 80);
         using var disabled = ImRaii.Disabled(_active);
         var dataCenters = Svc.Data.GetExcelSheet<WorldDCGroupType>();
-        var region = current.DataCenter.Value.Region.RowId;
+        var region = current.DataCenter.Value.Region;
         var groups = Svc.Data.GetExcelSheet<World>()
-            .Where(world => world.IsPublic && world.RowId != current.RowId && world.DataCenter.Value.Region.RowId == region)
+            .Where(world => world.IsPublic && world.RowId != current.RowId && world.DataCenter.Value.Region == region)
             .GroupBy(world => TravelHost.WorldVisitDataCenter(world, dataCenters).RowId)
             .OrderBy(group => group.Key).ToArray();
         using var table = ImRaii.Table("##WorldVisitDataCenters", 2, ImGuiTableFlags.SizingStretchSame);
@@ -389,7 +389,7 @@ internal sealed partial class WorldTravelUI(
         var menu = new DestinationMenu();
         foreach (var row in sheet)
         {
-            if (!row.IsInUse || !(TravelTerritories.IsHousing(row.RowId) ||
+            if (!row.Unknown10 || !(TravelTerritories.IsHousing(row.RowId) ||
                 (accessible?.Contains(row.RowId) ?? row.TerritoryIntendedUse.RowId is 0 or 1 or 23)) ||
                 row.PlaceName.RowId == 0 || row.PlaceNameRegion.RowId == 0)
                 continue;
@@ -612,12 +612,6 @@ internal sealed partial class WorldTravelUI(
                 {
                     preferences.DrawLanguage();
                     if (ImGui.Button(L.T("Setup.Open"))) setup.Open();
-                }
-                using (BeginCard(L.T("Status display")))
-                {
-                    var prefs = NavigationPreferences.Current;
-                    if (SwitchRow(L.T("Replace status bar with DTR entry"), ref prefs.Display.UseDtrBar))
-                        prefs.NotifyModified();
                 }
                 TravelProfiles();
                 using (BeginCard(L.T("Movement"), Svc.ClientState.IsLoggedIn ? "this character" : "defaults"))

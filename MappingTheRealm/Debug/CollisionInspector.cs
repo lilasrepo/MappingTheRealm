@@ -4,7 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.System.Framework;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using System;
 using System.Numerics;
-using ControlPoint = FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer.PathLayoutInstance.ControlPointData.ControlPoint;
+using ControlPoint = MappingTheRealm.PathControlPoint;
 
 namespace MappingTheRealm.Navigation.Debug;
 

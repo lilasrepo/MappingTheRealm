@@ -26,7 +26,6 @@ internal sealed class FishingMapWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
         Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoFocusOnAppearing;
         AllowClickthrough = true;
-        AllowBackgroundBlur = false;
         RespectCloseHotkey = true;
     }
 

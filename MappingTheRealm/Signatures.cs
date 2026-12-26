@@ -12,5 +12,6 @@ internal static class Signatures
 
     internal const string ReadCameraInput = "48 8B C4 53 48 81 EC ?? ?? ?? ?? 44 0F 29 50 ??";
 
-    internal const string TryDive = "48 89 5C 24 08 57 48 81 EC B0 0F 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 A0 0F 00 00 48 8B 1D ?? ?? ?? ?? 48 8D 54 24 40 0F 57 C0 0F 29 44 24 40 E8";
+    // porting-note(api13): TC client 2026.11.05; the international function has two more instructions before the call.
+    internal const string TryDive = "48 89 5C 24 08 57 48 81 EC B0 0F 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 A0 0F 00 00 48 8B 1D ?? ?? ?? ?? 48 8D 54 24 40 E8";
 }

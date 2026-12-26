@@ -46,7 +46,7 @@ internal sealed partial class ZonePage
         GroundMeshManager.ReadSeeds(GroundMeshManager.EmbeddedSeeds, 0, seeded);
         var sheet = EnglishData.Sheet<TerritoryType>() ?? throw new InvalidOperationException("Territory data unavailable.");
         var fishing = EnglishData.Sheet<FishingSpot>()?.Select(row => row.TerritoryType.RowId).ToHashSet();
-        var fieldLayouts = sheet.Where(row => row.IsInUse && row.TerritoryIntendedUse.RowId == 1)
+        var fieldLayouts = sheet.Where(row => row.Unknown10 && row.TerritoryIntendedUse.RowId == 1)
             .GroupBy(row => row.Bg.ToString(), StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First().RowId, StringComparer.Ordinal);
         foreach (var row in sheet)
         {
@@ -73,7 +73,7 @@ internal sealed partial class ZonePage
                 var zone = row.PlaceNameZone.ValueNullable?.Name.ExtractText();
                 if (string.IsNullOrWhiteSpace(zone)) zone = row.PlaceNameRegion.ValueNullable?.Name.ExtractText();
                 if (string.IsNullOrWhiteSpace(zone)) zone = label;
-                var zoneCategory = ZoneCategories.Classify(row.IsInUse, use, row.ContentFinderCondition.RowId != 0,
+                var zoneCategory = ZoneCategories.Classify(row.Unknown10, use, row.ContentFinderCondition.RowId != 0,
                     row.QuestBattle.RowId != 0, row.ExclusiveType != 0);
                 var kind = ZoneCategories.Kind(use, duty?.ContentType.ValueNullable?.Name.ExtractText(), row.QuestBattle.RowId != 0);
                 var flight = TerritoryRules.SupportsFlight(row);

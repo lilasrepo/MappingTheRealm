@@ -1,3 +1,4 @@
+using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer;
@@ -126,7 +127,7 @@ internal readonly unsafe struct LayoutObjectView(InspectorTree tree, CollisionIn
         {
             int index = 0;
             foreach (var point in path)
-                tree.Item($"[{index++}] {point.Position} {point.Id:X2} {(point.Select ? 1 : 0)}");
+                ImGui.Text($"[{index++}] {point.Position} {point.Id:X2} {(point.Select ? 1 : 0)}");
         }
         if (list.Highlighted)
             collision.DrawPath(path);

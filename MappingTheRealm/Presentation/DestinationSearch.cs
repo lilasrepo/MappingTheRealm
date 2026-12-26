@@ -58,7 +58,7 @@ internal sealed class DestinationSearch(NavigationSession session) : Window("Fin
             var list = new List<Result>();
             foreach (var t in Svc.Data.GameData.GetExcelSheet<TerritoryType>()!)
             {
-                if (!t.IsInUse || t.TerritoryIntendedUse.RowId is not (0 or 1 or 2)) continue;
+                if (!t.Unknown10 || t.TerritoryIntendedUse.RowId is not (0 or 1 or 2)) continue;
                 var name = t.PlaceName.ValueNullable?.Name.ExtractText();
                 if (!string.IsNullOrWhiteSpace(name))
                     list.Add(new("Zone",name,t.RowId,null,() => host.TravelFromUiAsync(t.RowId,null,null)));

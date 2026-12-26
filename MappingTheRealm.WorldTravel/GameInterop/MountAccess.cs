@@ -38,7 +38,7 @@ internal static unsafe class MountAccess
     internal static (bool MountsDisabled, bool FlightDisabled) ReadMapRestrictions()
     {
         var territory = TerritoryInfo.Instance();
-        return territory is null ? default : (territory->MountsAndOrnamentsDisabled, territory->FlyingDisabled);
+        return territory is null ? default : (TcInterop.MountsAndOrnamentsDisabled(territory), TcInterop.FlyingDisabled(territory));
     }
 
     internal static MovementRestrictionVolume[] ReadActiveRestrictionVolumes(uint territoryId)

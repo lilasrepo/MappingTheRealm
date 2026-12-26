@@ -1,0 +1,16 @@
+{
+  "project": "MappingTheRealm",
+  "hook": {
+    "file": "MappingTheRealm/Plugin.cs",
+    "after": "public Plugin(IDalamudPluginInterface dalamud)\n    {",
+    "expr": "dalamud"
+  },
+  "Punchline": {
+    "en": "Plan and follow local and world travel routes.",
+    "zh": "規劃路線並自動移動，支援區域內導航與跨區域旅行。"
+  },
+  "Description": {
+    "en": "Preview routes, navigate on foot or in flight, and plan travel between territories, housing districts and worlds.",
+    "zh": "可預覽路線、以步行或飛行方式自動移動，並規劃前往其他區域、住宅區與伺服器的路線。"
+  }
+}

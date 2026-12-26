@@ -288,8 +288,8 @@ internal sealed class FlightRouteBuilder(VoxelMap map, Func<Point, Point, bool> 
             float t = (float)j / steps, u = 1 - t;
             var p = turn ? start * (u*u) + first * (2*u*t) + end * (t*t)
                 : start * (u*u*u) + first * (3*u*u*t) + second * (3*u*t*t) + end * (t*t*t);
-            if (p.Y < minimumY || !Vector3.GreaterThanOrEqualAll(p, map.RootTile.BoundsMin) ||
-                !Vector3.LessThanAll(p, map.RootTile.BoundsMax)) return false;
+            if (p.Y < minimumY || !VectorCompat.GreaterThanOrEqualAll(p, map.RootTile.BoundsMin) ||
+                !VectorCompat.LessThanAll(p, map.RootTile.BoundsMax)) return false;
             var leaf = map.FindLeafVoxel(p);
             if (!leaf.empty) return false;
             var sample = new Point(leaf.voxel, p) { Rounded = true };

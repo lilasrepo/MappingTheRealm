@@ -2,7 +2,6 @@ using MappingTheRealm.Geometry;
 using System.IO;
 using System.Diagnostics;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Threading;
 using System.Collections.Generic;
@@ -19,8 +18,6 @@ public sealed partial class GroundMeshManager
     private FishingBuildActivity.Snapshot? lastBackgroundFishing;
     private bool prebuildPreparing;
     private CancellationTokenSource? preparation;
-    private volatile MeshWork flightWork;
-    internal MeshWork BackgroundFlightWork => flightWork;
     private volatile string preparationPhase = "Reading layout";
     private uint? preparingTerritory;
     private readonly Dictionary<uint, bool> prebuildResults = [];
@@ -31,7 +28,6 @@ public sealed partial class GroundMeshManager
     internal string? BackgroundPhase => prebuild is { } s ? PrebuildPhase(s) : preparingTerritory.HasValue ? preparationPhase : null;
     internal int QueuedZones => prebuildQueue.Count;
     internal IReadOnlyList<uint> WaitingTerritories => prebuildQueue;
-    internal int PrebuildFailures => prebuildFailed;
     internal int BatchProcessed => PrebuildRevision - batchStart;
     private int batchStart;
     private int flightColumnsDone, flightColumns;
@@ -125,9 +121,8 @@ public sealed partial class GroundMeshManager
                 : prebuildPreparing ? $"T{preparingTerritory} {preparationPhase}"
                 : prebuildQueue.Count == 0 ? "idle"
                 : prebuildWait.Length > 0 ? prebuildWait : "waiting for the current zone";
-            var disk = FreeDiskGb() is { } free ? $"{Fmt(free, "F1")} GB disk" : "disk space unavailable";
             return $"{what}; {prebuildQueue.Count} queued, {prebuildDone} done, {prebuildFailed} failed; " +
-                $"{disk} and {Fmt(AvailableMemoryGb(), "F1")} GB memory free";
+                $"{Fmt(FreeDiskGb(), "F1")} GB disk and {Fmt(AvailableMemoryGb(), "F1")} GB memory free";
         }
     }
 
@@ -139,13 +134,11 @@ public sealed partial class GroundMeshManager
             : s.Reachable ? $"jumps wave {s.WaveNumber}" : $"jumps {p.Done} of {p.Total}";
     }
 
-    private bool PrebuildBlocked => !Svc.ClientState.IsLoggedIn || preparingScene || pendingKey != null || session is { CacheFinished: false };
-
     private void UpdatePrebuild()
     {
         if (disposed)
             return;
-        var liveBusy = PrebuildBlocked;
+        var liveBusy = preparingScene || pendingKey != null || session is { CacheFinished: false };
         if (prebuild is { } s)
         {
             if (s.Ended || (s.PublishedAll && s.Threads.TrueForAll(static t => !t.IsAlive)))
@@ -173,11 +166,7 @@ public sealed partial class GroundMeshManager
         }
         if (prebuildPreparing || prebuildQueue.Count == 0 || liveBusy || !PrebuildCheckDue())
             return;
-        if (FreeDiskGb() is not { } disk)
-        {
-            prebuildWait = "waiting for the mesh cache drive's free space";
-            return;
-        }
+        var disk = FreeDiskGb();
         if (disk < PrebuildMinDiskGb)
         {
             Svc.Log.Warning("Ground prebuild stopped: {Disk} GB free on the mesh cache drive, {Needed} GB needed; {Queued} zones not built",
@@ -256,7 +245,7 @@ public sealed partial class GroundMeshManager
                 return;
             if (state == null)
                 PrebuildFinished(territory, false);
-            else if (PrebuildBlocked)
+            else if (preparingScene || pendingKey != null || session is { CacheFinished: false })
                 prebuildQueue.Insert(0, territory);
             else if (session is { } live && live.State.CacheKey == state.CacheKey)
                 PrebuildFinished(territory, !live.CacheFailed && live.Failed.Count == 0);
@@ -280,11 +269,10 @@ public sealed partial class GroundMeshManager
         token.ThrowIfCancellationRequested();
         flightColumnsDone = 0;
         flightColumns = 0;
-        flightWork = MeshWork.Loading;
         preparationPhase = "Flight";
         var builder = new FlightMapBuilder(scene);
         Volatile.Write(ref flightColumns, builder.ColumnCount);
-        TerritoryNavigation.PrebuildFlight(cacheFolder, key, scene, builder, token, () => Interlocked.Increment(ref flightColumnsDone), work => flightWork = work);
+        TerritoryNavigation.PrebuildFlight(cacheFolder, key, scene, builder, token, () => Interlocked.Increment(ref flightColumnsDone));
         token.ThrowIfCancellationRequested();
         preparationPhase = "Ground";
         var extractor = builder.Scene;
@@ -297,14 +285,17 @@ public sealed partial class GroundMeshManager
         };
     }
 
-    private double? FreeDiskGb() => CacheFreeDiskGb(cacheFolder.FullName);
-
-    internal static double? CacheFreeDiskGb(string directory) =>
-        GetDiskFreeSpaceEx(directory, out var available, out _, out _) ? available / 1073741824.0 : null;
-
-    [LibraryImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", StringMarshalling = StringMarshalling.Utf16)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetDiskFreeSpaceEx(string directory, out ulong available, out ulong capacity, out ulong free);
+    private double FreeDiskGb()
+    {
+        try
+        {
+            return new DriveInfo(Path.GetPathRoot(cacheFolder.FullName)!).AvailableFreeSpace / 1073741824.0;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     private struct MemoryStatusEx

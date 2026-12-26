@@ -17,13 +17,14 @@ internal sealed partial class TravelHost
 {
     internal static readonly (uint Aetheryte, uint Territory, string Name)[] WorldVisitHubs =
         [(8, 129, "Limsa Lominsa"), (2, 132, "Gridania"), (9, 130, "Ul'dah")];
+    private static readonly bool WorldVisitSupported = false;
     private string? worldVisitStatus;
 
     internal static (uint Aetheryte, uint Territory, string Name) GetWorldVisitHub(uint id) =>
         WorldVisitHubs.FirstOrDefault(hub => hub.Aetheryte == id, WorldVisitHubs[0]);
 
     internal static WorldDCGroupType WorldVisitDataCenter(World world, ExcelSheet<WorldDCGroupType> centers) =>
-        centers.GetRowOrDefault(world.Unknown0) is { } dc && dc.Region.RowId == world.DataCenter.Value.Region.RowId
+        centers.GetRowOrDefault(world.Region) is { } dc && dc.Region == world.DataCenter.Value.Region
             ? dc : world.DataCenter.Value;
 
     private Task VisitWorldFromIpcAsync(string? caller, uint worldId)
@@ -35,6 +36,7 @@ internal sealed partial class TravelHost
 
     private async Task VisitWorldAsync(World destination, string? caller)
     {
+        if (!WorldVisitSupported) throw new NotSupportedException("World Visit is not available on this client. Use Lifestream.");
         var requestedAt = StopGeneration;
         var (currentWorld, character) = await Svc.Framework.RunOnFrameworkThread(() =>
             (Svc.Objects.LocalPlayer?.CurrentWorld.ValueNullable, Svc.PlayerState.ContentId));
@@ -49,7 +51,7 @@ internal sealed partial class TravelHost
             return;
         }
 
-        if (current.DataCenter.Value.Region.RowId != destination.DataCenter.Value.Region.RowId)
+        if (current.DataCenter.Value.Region != destination.DataCenter.Value.Region)
             throw new InvalidOperationException($"{worldName} is outside the region reachable through in-game World Visit.");
 
         if (requestedAt != StopGeneration) throw new OperationCanceledException("World Visit stopped.");
@@ -130,43 +132,9 @@ internal sealed partial class TravelHost
         AddonHelper.IsAddonReady(&addon->AtkUnitBase) &&
         RouteExecutor.TrySelectMenuEntry(addon, menuText, StringComparison.OrdinalIgnoreCase);
 
-    private static unsafe bool SelectVisitWorld(string world, string dataCenter, ref bool requestedTab)
-    {
-        if (!AddonHelper.TryGetAddonByName("WorldTravelSelect", out AddonWorldTravelSelect* addon) ||
-            !AddonHelper.IsAddonReady(&addon->AtkUnitBase))
-            return false;
-        var stage = AtkStage.Instance();
-        if (stage is null) return false;
-        var strings = stage->GetStringArrayData(StringArrayType.WorldTranslate);
-        var numbers = stage->GetNumberArrayData(NumberArrayType.WorldTranslate);
-        var dcCount = addon->TabCount;
-        if (strings is null || numbers is null || dcCount < 1 ||
-            dcCount > strings->Size - 2 || dcCount > numbers->Size - 3)
-            return false;
-
-        var tab = 0;
-        while (tab < dcCount && !strings->Span[tab].ToString().Equals(dataCenter, StringComparison.OrdinalIgnoreCase))
-            tab++;
-        if (tab == dcCount) return false;
-        if (dcCount > 1 && addon->TabIndex != tab)
-        {
-            if (!requestedTab) requestedTab = addon->SetTab(tab);
-            return false;
-        }
-
-        var start = dcCount + 2;
-        var worldCount = Math.Min(numbers->Span[0] - 2, Math.Min(strings->Size - start, numbers->Size - start - 1));
-        for (var i = 0; i < worldCount; i++)
-        {
-            if (!strings->Span[start + i].ToString().Equals(world, StringComparison.OrdinalIgnoreCase)) continue;
-            var flags = numbers->Span[start + i + 1];
-            if ((flags & 1) == 0 || (flags & 4) != 0)
-                throw new InvalidOperationException($"{world} is disabled in the World Visit menu.");
-            AddonHelper.Select(&addon->AtkUnitBase, 0, i + 2);
-            return true;
-        }
-        return false;
-    }
+    // TODO(api13): AddonWorldTravelSelect is not mapped on TC (its tab function differs too); use Lifestream for World Visit.
+    private static bool SelectVisitWorld(string world, string dataCenter, ref bool requestedTab) =>
+        throw new NotSupportedException("World Visit is not available on this client. Use Lifestream.");
 
     private static unsafe bool ConfirmWorldVisit(uint worldId, string world)
     {

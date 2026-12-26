@@ -13,7 +13,7 @@ internal partial class MappingNavigator
             _gameData.GetExcelSheet<WKSTerritoryInfo>() is not { } territoryInfo)
             return [];
 
-        var planets = territoryInfo.Select(row => row.TerritoryType.RowId).ToHashSet();
+        var planets = territoryInfo.Select(row => row.Unknown0).ToHashSet();
         var (npcId, sourceLocation) = entrance.Npcs.SelectMany(npc => npc.Location, (npc, location) => (npc.Id, location))
             .FirstOrDefault(candidate => !planets.Contains(candidate.location.TerritoryId));
         if (sourceLocation is null)
@@ -30,7 +30,7 @@ internal partial class MappingNavigator
         var routes = new List<MoonTravelRoute>(4);
         foreach (var row in territoryInfo)
         {
-            var territoryId = row.TerritoryType.RowId;
+            var territoryId = row.Unknown0;
             var planetId = row.Unknown5;
             if (territoryId == 0 || planetId > 3 || row.MechaEventNpc.RowId == 0)
                 continue;

@@ -7,9 +7,9 @@ internal sealed unsafe class InteractionDescent
     internal enum StartResult { Started, AlreadyDescending, BindingsUnavailable, ControllerBusy, Rejected }
 
     private const string ExecuteSignature = "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 83 EC 20 44 0F B6 7A 08";
-    private const string EndSignature = "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B D9 48 8B FA 0F B6 89 85 05 00 00";
+    private const string EndSignature = "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B D9 48 8B FA 0F B6 89 81 05 00 00";
     private const string ControllerSignature = "84 DB 74 28 48 8D 15 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? EB 13";
-    private const int ControlModeOffset = 0x585;
+    private const int ControlModeOffset = 0x581; // porting-note(api13): 0x585 internationally
     private const byte StopMode = 1;
     private const byte DescendMode = 5;
 

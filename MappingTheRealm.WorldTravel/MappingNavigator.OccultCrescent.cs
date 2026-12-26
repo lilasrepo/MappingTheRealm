@@ -27,6 +27,7 @@ internal partial class MappingNavigator
             (UnlockIndex == ushort.MaxValue || (UnlockIndex < 24 && (mask & (1u << UnlockIndex)) != 0));
     }
 
+    // porting-note(api13): Unknown0/1/2 are PlaceName, AetheryteObject and UnlockIndex; same columns, not named yet.
     private List<OccultShard> ReadOccultAethernetShards()
     {
         var shards = new List<OccultShard>();
@@ -37,13 +38,13 @@ internal partial class MappingNavigator
 
         foreach (var group in territories)
         {
-            var territory = group.TerritoryType.RowId;
+            var territory = (uint)group.Unknown0;
             if (!TerritoryAccess.IsOccultCrescentTerritory(territory) || !lists.TryGetRow(group.RowId, out var entries))
                 continue;
 
             foreach (var entry in entries)
             {
-                if (entry.PlaceName.RowId == 0 || !EObjs.TryGetValue(entry.AetheryteObject.RowId, out var eobj))
+                if (entry.Unknown0 == 0 || !EObjs.TryGetValue(entry.Unknown1, out var eobj))
                     continue;
                 foreach (var location in eobj.Location.Where(location => location.TerritoryId == territory))
                     shards.Add(new OccultShard(new TerritoryNode
@@ -53,7 +54,7 @@ internal partial class MappingNavigator
                         DistancedPosition = location.PositionInFront(3f),
                         Type = NodeType.OccultAethernet,
                         MetadataId = eobj.Id,
-                    }, entry.PlaceName.RowId, entry.UnlockIndex));
+                    }, entry.Unknown0, entry.Unknown2));
             }
         }
         return shards;
@@ -117,7 +118,7 @@ internal partial class MappingNavigator
 
             var warpId = OccultCrescentWarpPrefix | territory;
             var arrival = camp.Node.DistancedPosition ?? camp.Node.Position;
-            var warp = new Warp(warpId, GetTerritoryPlaceName(territory), string.Empty, 1, [duty.UnlockCriteria.RowId], 0, 0, 0, false)
+            var warp = new Warp(warpId, GetTerritoryPlaceName(territory), string.Empty, 1, [duty.UnlockQuest.RowId], 0, 0, 0, false)
             {
                 DataId = npc.Id,
                 PopRange = new PopRange(warpId) { Location = new Location(territory, arrival.X, arrival.Y, arrival.Z, 0) },

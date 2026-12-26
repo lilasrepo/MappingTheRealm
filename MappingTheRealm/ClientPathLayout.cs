@@ -1,7 +1,7 @@
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer;
 using System;
-using ControlPoint = FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer.PathLayoutInstance.ControlPointData.ControlPoint;
+using ControlPoint = MappingTheRealm.PathControlPoint;
 
 namespace MappingTheRealm.Navigation;
 

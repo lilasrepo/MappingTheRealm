@@ -1,8 +1,6 @@
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
-using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer;
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using GraphicsObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
@@ -33,42 +31,16 @@ internal static unsafe class LayoutCapture
         foreach (var (_, terrain) in layout->Terrains)
             scene.Terrains.Add($"{terrain.Value->PathString}/collision");
 
-        HashSet<ulong>? moving = null;
         ReadOnlySpan<InstanceType> types = [InstanceType.BgPart, InstanceType.CollisionBox, InstanceType.ExitRange,
-            InstanceType.PopRange, InstanceType.EventRange, InstanceType.ClientPath, InstanceType.WaterRange];
+            InstanceType.PopRange, InstanceType.EventRange, InstanceType.ClientPath, TcLayout.WaterRange];
         foreach (var type in types)
         {
             var instances = layout->InstancesByType.FindPtr(type);
             if (instances == null)
                 continue;
             foreach (var (key, entry) in *instances)
-            {
-                if (type is InstanceType.BgPart or InstanceType.CollisionBox && ColliderSurvey.IsProgressGroup(key))
-                {
-                    moving ??= MovingProgressGroups(layout);
-                    if (moving.Count != 0 && Terrain.GroundTiles.InGroup(key, moving))
-                        continue;
-                }
                 Capture(scene, layout, type, key, entry.Value);
-            }
         }
-    }
-
-    private static HashSet<ulong> MovingProgressGroups(LayoutManager* layout)
-    {
-        var moving = new HashSet<ulong>();
-        var groups = layout->InstancesByType.FindPtr(InstanceType.SharedGroup);
-        if (groups == null) return moving;
-        foreach (var (key, entry) in *groups)
-        {
-            if (!ColliderSurvey.IsProgressGroup(key)) continue;
-            var group = (SharedGroupLayoutInstance*)entry.Value;
-            if (group != null && (FollowsPath(group->ActionController1) || FollowsPath(group->ActionController2)))
-                moving.Add(key);
-        }
-        return moving;
-
-        static bool FollowsPath(SGActionController* action) => action != null && action->AnimationType is 8 or 9;
     }
 
     private static void Capture(SceneDefinition scene, LayoutManager* layout, InstanceType type, ulong key, ILayoutInstance* instance)
@@ -80,7 +52,7 @@ internal static unsafe class LayoutCapture
                 break;
             case InstanceType.CollisionBox:
                 var box = (CollisionBoxLayoutInstance*)instance;
-                if (!instance->IsActive)
+                if (!TcLayout.IsActive(instance))
                     break;
                 RememberPath(scene, layout, box->PcbPathCrc);
                 var collider = new LayoutCollider(key, box->Transform, box->PcbPathCrc,
@@ -111,7 +83,7 @@ internal static unsafe class LayoutCapture
                     positions[i] = segments[i].Position;
                 scene.ClientPaths.Add(new(key, positions));
                 break;
-            case InstanceType.WaterRange:
+            case TcLayout.WaterRange:
                 var water = (WaterRangeLayoutInstance*)instance;
                 byte flags = *((byte*)water + 0x80);
                 scene.WaterRanges.Add(new(key, water->Transform, water->TriggerBoxLayoutInstance.Type, (ushort)water->Priority, flags));
@@ -121,7 +93,7 @@ internal static unsafe class LayoutCapture
 
     private static void Background(SceneDefinition scene, LayoutManager* layout, ulong key, BgPartsLayoutInstance* part)
     {
-        if (!part->IsActive)
+        if (!TcLayout.IsActive(&part->ILayoutInstance))
             return;
         bool analytic = part->AnalyticShapeDataCrc != 0;
         uint crc = analytic ? part->AnalyticShapeDataCrc : part->CollisionMeshPathCrc;

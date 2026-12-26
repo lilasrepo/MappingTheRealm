@@ -103,8 +103,8 @@ internal sealed partial class RouteExecutor
             "render flags {RenderFlags} (0x{RawRenderFlags:X}), visibility 0x{Visibility:X2}, " +
             "has draw object {HasDrawObject}, player conditions [{Conditions}]",
             target.BaseId, target.GameObjectId, target.ObjectKind, obj->EventId.Id,
-            obj->TargetableStatus, (byte)obj->TargetableStatus, obj->CurrentTargetStatus, obj->NextTargetStatus,
-            obj->RenderFlags, (ulong)obj->RenderFlags, obj->Visibility, obj->DrawObject != null,
+            obj->TargetableStatus, (byte)obj->TargetableStatus, *((byte*)obj + 0x93), obj->TargetStatus,
+            obj->RenderFlags, (ulong)obj->RenderFlags, *((byte*)obj + 0x97), obj->DrawObject != null,
             string.Join(", ", Svc.Condition.AsReadOnlySet()));
     }
 
@@ -157,14 +157,12 @@ internal sealed partial class RouteExecutor
     private static bool IsScriptedShardApproach(MappingCommand command) =>
         (command.Flags & DestinationTypeMask) is (uint)NodeType.OccultAethernet or (uint)NodeType.FirmamentAethernet;
 
-    private bool IsInInteractionRange(MappingCommand command, uint baseId, string? decision, bool moveFinished = false)
+    private bool IsInInteractionRange(MappingCommand command, uint baseId, string? decision)
     {
         if (IsTerminalInteractable(command.TargetTerritoryId, command.Position))
             return Svc.Objects.LocalPlayer is { } player && IsTerminalInteractionReady(player.Position, decision);
         return IsGroundedForInteraction() && Svc.Objects.LocalPlayer is { } local &&
                FindLiveInteractionTargetForMove(command, baseId) is { } target &&
-               (moveFinished || !IsScriptedShardApproach(command) ||
-                WalkingPathValidation.CanSkipShardApproach(target.Position - local.Position)) &&
                CheckInteractionRange(target, target.Position - local.Position,
                    useGameRange: IsScriptedShardApproach(command)).InRange;
     }
@@ -267,9 +265,7 @@ internal sealed partial class RouteExecutor
             return false;
 
         var kind = (NativeObjectKind)target.ObjectKind;
-        var extraRange = kind == NativeObjectKind.EventObj
-            ? Svc.Data.GetExcelSheet<EObj>().GetRowOrDefault(target.BaseId)?.Unknown11 ?? (sbyte)0
-            : (sbyte)0;
+        const sbyte extraRange = (sbyte)0; // porting-note(api13): EObj has no extra-range column at game 7.2/7.3
         return WalkingPathValidation.IsInsideInteractionRange(delta, kind, player + obj, gimmick != 0, extraRange, diving);
     }
 
@@ -278,6 +274,6 @@ internal sealed partial class RouteExecutor
         if (obj is null || obj.Address == 0)
             return (null, null);
         var pointer = (NativeGameObject*)obj.Address;
-        return (pointer->GetRadius(), pointer->GimmickId);
+        return (pointer->GetRadius(), *(uint*)((byte*)pointer + 0x80));
     }
 }

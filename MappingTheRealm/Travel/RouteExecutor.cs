@@ -257,8 +257,7 @@ internal sealed partial class RouteExecutor : IDisposable
                     return null;
                 }
                 return AreaGroundSearch.FindCandidates(start, center, radius, includeHeight, localNavigation.FindNearbyGround,
-                    localNavigation.FindMapFlagFloor, preferCenter: vista,
-                    findHeightMatchedFloor: vista ? point => localNavigation.FindLandableFloor(point + Vector3.UnitY * radius, 0.5f) : null);
+                    localNavigation.FindMapFlagFloor, preferCenter: vista);
             }).WaitAsync(token).ConfigureAwait(false);
             if (candidates is not null) break;
             await Task.Delay(250, token).ConfigureAwait(false);
@@ -368,13 +367,12 @@ internal sealed partial class RouteExecutor : IDisposable
         }
 
         var attempts = 0;
-        async Task<bool> TryCandidateAsync(Vector3 point, bool transportOnly = false)
+        async Task<bool> TryCandidateAsync(Vector3 point)
         {
             var completed = false;
             try
             {
-                await PathToAsync(territoryId, point, [], token, areaContains: p => AtApproach(p, point),
-                    transportOnly: transportOnly).ConfigureAwait(false);
+                await PathToAsync(territoryId, point, [], token, areaContains: p => AtApproach(p, point)).ConfigureAwait(false);
                 attempts++;
                 completed = true;
             }
@@ -394,12 +392,6 @@ internal sealed partial class RouteExecutor : IDisposable
             start = position;
             return completed && InRange(position) && (!landAndDismount || await FinishAreaAsync().ConfigureAwait(false));
         }
-
-        if (!vista && useAethernet && candidates.Length > 0 && TerritoryAccess.IsOccultCrescentTerritory(territoryId) &&
-            await Svc.Framework.RunOnFrameworkThread(() => ReachabilityProbe.PreferShardRoute(
-                core.GetReachabilityProbes(territoryId), start, candidates[0], localWalkThreshold)).WaitAsync(token).ConfigureAwait(false) &&
-            await TryCandidateAsync(candidates[0], transportOnly: true).ConfigureAwait(false))
-            return;
 
         var transportCandidates = new List<Vector3>(3);
         foreach (var point in candidates)
@@ -615,8 +607,7 @@ internal sealed partial class RouteExecutor : IDisposable
         float interactableRange = 0,
         bool followUniqueLiveNpc = false,
         Predicate<Vector3>? areaContains = null,
-        bool preferCloseInteraction = true,
-        bool transportOnly = false)
+        bool preferCloseInteraction = true)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (ActiveReport is { } report) report.Goal=(territoryId,position);
@@ -627,7 +618,7 @@ internal sealed partial class RouteExecutor : IDisposable
         CheckTerritory(from, territoryId);
         (from, origin) = await LeaveOccultCrescentAsync(from, origin, territoryId, position, cancellationToken).ConfigureAwait(false);
         if (from != territoryId && useAethernet &&
-            Svc.Data.GetExcelSheet<WKSTerritoryInfo>().Any(row => row.TerritoryType.RowId == territoryId && row.Unknown4 != 0))
+            Svc.Data.GetExcelSheet<WKSTerritoryInfo>().Any(row => row.Unknown0 == territoryId && row.Unknown4 != 0))
         {
             await PathToTerritoryAsync(territoryId, cancellationToken, new TerritoryApproach(position, 0)).ConfigureAwait(false);
             (from, origin) = await ReadRouteOriginAsync(cancellationToken).ConfigureAwait(false);
@@ -652,7 +643,7 @@ internal sealed partial class RouteExecutor : IDisposable
                 terminalInteractableBaseId == 0 ? (uint?)null : terminalInteractableBaseId,
                 terminalInteractableRange);
             await ExecuteWithWarpRetryAsync(from, start,
-                (source, current, excluded) => BeginPathAsync(source, current, territoryId, position, cancellationToken, excluded, areaContains, transportOnly),
+                (source, current, excluded) => BeginPathAsync(source, current, territoryId, position, cancellationToken, excluded, areaContains),
                 $"{TerritoryLabels.ForLog(territoryId)} {position}", cancellationToken).ConfigureAwait(false);
             if (preferCloseInteraction && terminalInteractableBaseId != 0 && interactableRange == 0 && !terminalNpcArrivedByFlight)
                 await FinishCloseInteractionAsync(cancellationToken).ConfigureAwait(false);
@@ -768,7 +759,7 @@ internal sealed partial class RouteExecutor : IDisposable
     }
 
     private static Task<(uint Territory, Vector3? Position)> ReadRouteOriginAsync(CancellationToken token) =>
-        Svc.Framework.RunOnFrameworkThread(() => (Svc.ClientState.TerritoryType, Svc.Objects.LocalPlayer?.Position))
+        Svc.Framework.RunOnFrameworkThread(() => ((uint)Svc.ClientState.TerritoryType, Svc.Objects.LocalPlayer?.Position))
             .WaitAsync(token);
 
     public Task PathToEnpcAsync(uint enpcId, CancellationToken cancellationToken = default)

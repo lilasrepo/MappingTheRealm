@@ -1,94 +1,59 @@
-<p align="center">
-  <img src="icon_punish.png" alt="MappingTheRealm icon" width="160">
-</p>
+# MappingTheRealm（繁中服移植版）
 
-# MappingTheRealm
+規劃路線並自動移動角色，支援步行、飛行，以及前往其他區域。Questionable 用它來移動。
 
-MappingTheRealm (MTR) is a [Dalamud](https://github.com/goatcorp/Dalamud) plugin for Final Fantasy XIV, made by [Knightmore](https://github.com/Knightmore) for [Puni.sh](https://puni.sh/). It plans routes and moves your character along them, handling walking and flying within a zone as well as travel between territories, housing wards and worlds.
+這是 [PunishXIV/MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm) 的非官方移植版，供繁體中文版 FFXIV 使用。所有插件的安裝方式和說明請看[插件總覽](https://github.com/lilasrepo/DalamudPlugins#readme)。
 
-## Features
+## 功能
 
-- **Local navigation.** Walk or fly to coordinates, your target or the map flag. Jumps and drops are on by default and can be turned off.
-- **World travel.** Combine teleports, Aethernet, zone exits and other transport in one route. Compare the estimated time and gil before you leave.
-- **Housing and World Visit.** Travel to a ward or plot, or request a visit to another world.
-- **Map tools.** Travel, preview or save an address with a click on the game map. Mark areas to avoid.
-- **Exploration.** Find undiscovered map regions, aether currents, sightseeing vistas and locked transport.
-- **Fishing.** Find reachable fishing stands and travel to them.
-- **Quest guidance.** Travel to a quest objective, or follow directions while you move yourself.
-- **Plugin integration.** Other plugins can use MTR through a typed IPC client. A bridge supports many existing vnavmesh integrations during the migration phase.
+- 自動走路或飛行到地圖旗標、目標或指定地點
+- 把傳送、都市傳送網和區域出口組合成一條路線
+- 預覽路線與預估時間
+- 提供導航功能給其他插件使用
 
-The interface is available in English, German, French, Japanese, Korean, and Simplified and Traditional Chinese.
+## 安裝
 
-## Installation
+1. 在遊戲內輸入 `/xlsettings`，切到「實驗性功能」分頁。
+2. 在「自訂插件存放庫」貼上下面的網址，按 **+**，再儲存。
 
-1. Enter `/xlsettings` in game and open the **Experimental** tab.
-2. Add `https://love.puni.sh/ment.json` under **Custom Plugin Repositories**, then save.
-3. Enter `/xlplugins`, search for **MappingTheRealm** and install it.
+   ```
+   https://raw.githubusercontent.com/lilasrepo/DalamudPlugins/main/pluginmaster.json
+   ```
 
-If you use vnavmesh, consider disabling it. MTR provides the legacy vnavmesh IPC channels only while vnavmesh is disabled or absent.
+3. 輸入 `/xlplugins`，搜尋 **MappingTheRealm** 並安裝。
 
-## Quick start
+## 使用方式
 
-1. Enter `/mtr` to open the main window. The setup wizard opens on first installation.
-2. Let MTR build navigation data for the current zone. The first build of a zone can take a while. Later visits use the cache.
-3. Place a map flag and enter `/mtr flag` to travel there.
-4. Enter `/mtr stop` to cancel at any time.
+安裝後依畫面完成首次設定，之後輸入 `/mtr` 開啟視窗。第一次進入某個區域時要先建立導航資料，請稍等一下。
 
-## Commands
+| 指令 | 說明 |
+|---|---|
+| `/mtr` | 開啟主視窗 |
+| `/mtr find <文字>` | 搜尋目的地 |
+| `/mtr flag` | 前往地圖旗標 |
+| `/mtr moveflag` | 走到地圖旗標 |
+| `/mtr flyflag` | 飛到地圖旗標 |
+| `/mtr movetarget` | 走到目前選取的目標 |
+| `/mtr stop` | 停止移動 |
+| `/mtr rebuild` | 重建目前區域的導航資料（尋路異常時使用） |
 
-| Command | Action |
-| --- | --- |
-| `/mtr` | Open or close the main window |
-| `/mtr find [text]` | Search destinations and saved addresses |
-| `/mtr flag` | Travel to the map flag |
-| `/mtr address <number>` | Travel to a saved address |
-| `/mtr <district> <ward> [plot]` | Travel to a housing ward or plot |
-| `/mtr <world>` | Request a World Visit |
-| `/mtr travelplan <territory> [X Y Z]` | Preview a route without moving |
-| `/mtr movetarget`, `/mtr flytarget` | Walk or fly to the current target |
-| `/mtr moveflag`, `/mtr flyflag` | Walk or fly to the map flag in the current zone |
-| `/mtr stop` | Stop travel and local movement |
+**注意**：AutoDuty、GatherBuddyReborn 等其他插件仍然需要 vnavmesh，兩個可以同時安裝。
 
-## For plugin developers
+## 繁中版差異
 
-Copy [`MappingTheRealmIpc.cs`](IPC/MappingTheRealmIpc.cs) and [`MovementOptions.cs`](IPC/MovementOptions.cs) into your plugin. The client depends only on Dalamud.
+- 跨界傳送、未探索地圖區域和宇宙探索的傳送網等功能無法使用。
 
-```csharp
-var navigator = new MappingTheRealmIpc(pluginInterface);
+## 問題回報
 
-if (navigator.IsAvailable)
-    await navigator.PathToAsync(territoryId, position, cancellationToken);
-```
+請到 [DalamudPlugins 的 Issues](https://github.com/lilasrepo/DalamudPlugins/issues) 回報，**不要回報給原作者**。
 
-## Building from source
+## 原作者與授權
 
-You need Windows, the .NET 10 SDK and the Dalamud API 15 development files. Set `DALAMUD_HOME` if they are not in the default XIVLauncher folder.
+- 原作者：Knightmore
+- 原始 repo：[PunishXIV/MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm)
+- 授權依原始 repo 為準，著作權屬於原作者。
+- 使用第三方插件可能違反遊戲規範，請自行評估並承擔風險。
 
-```powershell
-dotnet build MappingTheRealm/MappingTheRealm.csproj -c Release -p:Platform=x64
-```
+---
 
-Load `MappingTheRealm/bin/x64/Release/MappingTheRealm.dll` as a development plugin. A rebuild can reload the plugin in a running game.
-
-### Repository layout
-
-| Path | Contents |
-| --- | --- |
-| `MappingTheRealm/` | Dalamud plugin: interface, movement, flight navigation and game integration |
-| `MappingTheRealm.Core/` | Ground mesh, path search and jump generation, independent of the game |
-| `MappingTheRealm.WorldTravel/` | Travel graph and bundled travel data |
-| `IPC/` | Client files for other plugins |
-
-## Reporting a problem
-
-Open **Travel > Overview** and choose **Save diagnostic report**. MTR saves a local JSON file and sends nothing. Review the file, then attach it to your report with the plugin version, the zone and what you expected to happen.
-
-## Credits
-
-MappingTheRealm began as a fork of [vnavmesh](https://github.com/awgil/ffxiv_navmesh) by Andrew Gilewsky (awgil) and its contributors. It has since been mostly rewritten, with many additional features. Thanks to Andrew for laying the foundation of navigation in this game.
-
-## License
-
-MappingTheRealm is licensed under the [GNU AGPL v3.0](LICENSE).
-
-MappingTheRealm is an unofficial project and is not affiliated with Square Enix.
+**English**: Unofficial port of [PunishXIV/MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm) for the Traditional Chinese FFXIV client. All original work belongs to its authors. Please report problems with this port [here](https://github.com/lilasrepo/DalamudPlugins/issues), not to the original authors.

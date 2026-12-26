@@ -16,9 +16,6 @@ internal sealed partial class StatusHud : Window
     private readonly Action stop, openMain, save;
     private IDisposable? theme;
     private bool dragged;
-    private static bool Detailed => NavigationPreferences.Current.Display.DetailedStatusHud;
-    private BuildRow? CurrentBuild => flight.Running && (!ground.Running || flight.Work >= ground.Work)
-        ? flight : ground.Running ? ground : queue.Running ? queue : null;
 
     internal StatusHud(NavigationSession session, NavigationActivity activity, UiLayout layout, Action stop, Action openMain, Action<bool> openZones, Action save)
         : base("MappingTheRealm status###MappingTheRealmStatusHud",
@@ -39,16 +36,8 @@ internal sealed partial class StatusHud : Window
 
     public override bool DrawConditions()
     {
-        if (NavigationPreferences.Current.Display.UseDtrBar && Svc.ClientState.IsLoggedIn)
-        {
-            UpdateDtr();
-            return false;
-        }
-        RemoveDtr();
-        if (!Svc.ClientState.IsLoggedIn) return false;
         UpdateBuilds();
-        return activity.Running || activity.ShowingOutcome ||
-            (Detailed ? flight.Visible || ground.Visible || queue.Visible : CurrentBuild != null);
+        return activity.Running || activity.ShowingOutcome || flight.Visible || ground.Visible || queue.Visible;
     }
 
     public override void PreDraw()
@@ -75,17 +64,8 @@ internal sealed partial class StatusHud : Window
         var clamped = Vector2.Clamp(pos, viewport.WorkPos, viewport.WorkPos + Vector2.Max(Vector2.Zero, viewport.WorkSize - ImGui.GetWindowSize()));
         if (pos != clamped) ImGui.SetWindowPos(clamped);
 
-        var build = Detailed ? null : CurrentBuild;
-        if (activity.Running)
-        {
-            var title = build is { Phase: not "Queued" } ? build.SimpleTitle : null;
-            if (layout.HudCollapsed) DrawBubble(title ?? activity.Title);
-            else DrawBar(title);
-        }
-        else if (build != null && activity.Outcome != NavigationActivity.Result.Failed)
-            DrawBuild(build, "##build");
-        else if (activity.ShowingOutcome) DrawBar();
-        if (!Detailed) return;
+        if (activity.Running && layout.HudCollapsed) DrawBubble();
+        else if (activity.Running || activity.ShowingOutcome) DrawBar();
         if (flight.Visible) DrawBuild(flight, "##flight");
         if (ground.Visible) DrawBuild(ground, "##ground");
         if (queue.Visible) DrawBuild(queue, "##queue");
@@ -104,7 +84,7 @@ internal sealed partial class StatusHud : Window
         return clicked;
     }
 
-    private void DrawBubble(string title)
+    private void DrawBubble()
     {
         var side = Px(34);
         var start = ImGui.GetCursorScreenPos();
@@ -114,7 +94,7 @@ internal sealed partial class StatusHud : Window
         draw.AddRect(start, start + new Vector2(side), U32(Line2), Rounding);
         Spinner(start + new Vector2(side / 2), Px(8), Px(2));
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip($"{title}\nClick to expand. Right-click opens MappingTheRealm.");
+            ImGui.SetTooltip($"{activity.Title}\nClick to expand. Right-click opens MappingTheRealm.");
         if (clicked) SetCollapsed(false);
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) openMain();
     }
@@ -133,7 +113,7 @@ internal sealed partial class StatusHud : Window
         _ => FontAwesomeIcon.Stop,
     };
 
-    private void DrawBar(string? simpleTitle = null)
+    private void DrawBar()
     {
         var running = activity.Running;
         var failed = activity.Outcome == NavigationActivity.Result.Failed;
@@ -145,7 +125,7 @@ internal sealed partial class StatusHud : Window
         var mark = running ? Accent : Mark(activity.Outcome);
         draw.AddRectFilled(start, end, U32(Pane), height / 2);
         draw.AddRect(start, end, U32(Line2), height / 2);
-        var fraction = simpleTitle != null ? 0 : running ? activity.Progress : 1;
+        var fraction = running ? activity.Progress : 1;
         var stripStart = start.X + height / 2;
         var stripWidth = width - height;
         if (fraction > 0)
@@ -161,8 +141,8 @@ internal sealed partial class StatusHud : Window
 
         var buttonHeight = Px(24);
         var buttons = running ? Px(56 + 4 + 24) : failed ? Px(52 + 4 + 66) : Px(66);
-        var slot = simpleTitle == null ? Px(80) : 0;
-        var info = simpleTitle != null ? string.Empty : running
+        var slot = Px(80);
+        var info = running
             ? activity.Count > 0 ? $"{activity.Step + 1}/{activity.Count} · {Clock(activity.Elapsed)}" : Clock(activity.Elapsed)
             : failed ? Clock(activity.Duration) : $"{Math.Max(0, activity.OutcomeSecondsLeft)} s";
         var lineHeight = ImGui.GetTextLineHeight();
@@ -170,7 +150,7 @@ internal sealed partial class StatusHud : Window
         var textX = start.X + height + Px(2);
         var slotX = end.X - Px(6) - buttons - Px(6) - slot;
         draw.PushClipRect(new Vector2(textX, start.Y), new Vector2(slotX - Px(6), end.Y), true);
-        Bold(draw, new Vector2(textX, textY), Text, simpleTitle ?? (running ? activity.Title : activity.OutcomeTitle));
+        Bold(draw, new Vector2(textX, textY), Text, running ? activity.Title : activity.OutcomeTitle);
         draw.PopClipRect();
         draw.AddText(new Vector2(slotX + slot - ImGui.CalcTextSize(info).X, textY), U32(Text3), info);
 

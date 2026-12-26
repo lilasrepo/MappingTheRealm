@@ -152,7 +152,7 @@ internal sealed class FishingPage(NavigationSession session)
         var areas = new List<Area>();
         foreach (var row in territories)
         {
-            if (!row.IsInUse) continue;
+            if (!row.Unknown10) continue;
             var spots = row.TerritoryIntendedUse.RowId == 60 ? FishingAreas.ReadTerritorySpots(row) : FishingAreas.ReadSpots(row, byTerritory[row.RowId]);
             if (spots.Length == 0) continue;
             var name = row.PlaceName.ValueNullable?.Name.ExtractText() ?? $"Territory {row.RowId}";

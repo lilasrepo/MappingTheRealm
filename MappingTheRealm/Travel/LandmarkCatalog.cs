@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Lumina;
@@ -18,7 +18,7 @@ internal sealed record Landmark(uint Territory, uint MapId, uint Id, string Name
         var results = new List<Landmark>();
         foreach (var t in data.GetExcelSheet<TerritoryType>()!)
         {
-            if (!t.IsInUse || t.TerritoryIntendedUse.RowId is not (0 or 1) ||
+            if (!t.Unknown10 || t.TerritoryIntendedUse.RowId is not (0 or 1) ||
                 t.Map.ValueNullable is not { SizeFactor: > 0 } map || map.TerritoryType.RowId != t.RowId) continue;
             var ranges = new Dictionary<uint,List<ExploreBox>>();
             var labels = new Dictionary<uint,Vector3>();

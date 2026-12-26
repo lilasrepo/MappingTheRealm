@@ -23,7 +23,6 @@ internal static unsafe class ClientStructsRuntime
     private const uint TeleportPermission = 142;
     private const uint ActionUnavailable = 579;
     private const uint TeleportUnavailable = 1672;
-    private const int WksAethernetAttunementsOffset = 0xE7C;
     private static bool resolved;
 
     internal static bool TryResolve()
@@ -193,11 +192,11 @@ internal static unsafe class ClientStructsRuntime
         try
         {
             var wks = WKSManager.Instance();
-            if (wks is not null && wks->IsLoaded)
+            if (wks is not null && wks->TerritoryId != 0)
             {
-                context.WksDevGrade = wks->State.DevGrade;
+                context.WksDevGrade = wks->DevGrade;
                 context.WksFunctionTerritoryId = wks->TerritoryId;
-                context.WksAethernetAttunements = *(uint*)((byte*)&wks->State + WksAethernetAttunementsOffset);
+                // TODO(api13): attunement mask offset unknown on TC, and its sheets are missing (WksAethernet.cs).
                 context.HasWksFunctionState = true;
             }
         }
@@ -216,7 +215,7 @@ internal static unsafe class ClientStructsRuntime
             {
                 context.PlayerLevel = player->Level;
                 context.IsMounted = player->IsMounted();
-                context.IsFlying = player->MoveController.IsFlying();
+                context.IsFlying = TcInterop.IsFlying((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)player);
                 context.IsSprinting = player->HasStatus(50);
             }
         }
@@ -282,7 +281,7 @@ internal static unsafe class ClientStructsRuntime
 
     private static uint? ReadUIntConfig(Framework* framework, ConfigOption option, ReadOnlySpan<byte> name)
     {
-        var entry = framework->SystemConfig.GetConfigOption(option);
+        var entry = framework->SystemConfig.GetConfigOption((uint)option);
         return entry is not null && entry->Type == (int)ConfigType.UInt &&
             entry->Name.HasValue && entry->Name.AsSpan().SequenceEqual(name) ? entry->Value.UInt : null;
     }
@@ -363,7 +362,7 @@ internal static unsafe class ClientStructsRuntime
             var player = Control.GetLocalPlayer();
             return player is null
                 ? -1
-                : !player->MoveController.IsFlying() && !player->IsJumping() ? 1 : 0;
+                : !TcInterop.IsFlying((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)player) && !player->IsJumping() ? 1 : 0;
         }
         catch
         {

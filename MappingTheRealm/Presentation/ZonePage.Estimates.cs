@@ -29,7 +29,8 @@ internal sealed partial class ZonePage
             calibratedCatalog = source;
         }
         var prefs = NavigationPreferences.Current;
-        int cores = prefs.Ground.WorkerCount;
+        int groundWorkers = prefs.Ground.WorkerCount;
+        int flightWorkers = FlightMapBuilder.ResolveWorkerCount(prefs.Flight.BuildCores);
         bool jumps = prefs.Ground.AllowJumps;
         double seconds = 0;
         double groundSeconds = 0;
@@ -41,7 +42,7 @@ internal sealed partial class ZonePage
         {
             var files = cache == null ? ZoneBuildCache.None
                 : cache.GetValueOrDefault(area.Key) | cache.GetValueOrDefault(area.BuildKey);
-            var build = area.Build.Estimate(cores, cores, jumps,
+            var build = area.Build.Estimate(groundWorkers, flightWorkers, jumps,
                 prefs.Ground.AutoBuildFishing, files, calibration.Factor(area.Build, jumps));
             double pacedTotal = Math.Max(GroundMeshManager.PrebuildPollSeconds, build.Total);
             seconds += pacedTotal;
@@ -56,7 +57,8 @@ internal sealed partial class ZonePage
         var culture = CultureInfo.CurrentCulture;
         var layouts = count == 1 ? L.T("1 layout") : string.Format(culture, L.T("{0} layouts"), count);
         ImGui.TextWrapped(string.Format(culture, L.T("{0} · {1} · about {2} of build time"), L.T(label), layouts, duration));
-        ImGui.TextWrapped($"{L.T("Used CPU Core Amount")}: {cores}");
+        var workers = string.Format(culture, L.T("{0} ground build workers · {1} flight build workers"), groundWorkers, flightWorkers);
+        ImGui.TextWrapped(workers);
         var stages = new List<string>(4) { Stage("Ground and setup", groundSeconds) };
         if (jumps) stages.Add(Stage("Jumps", jumpSeconds));
         if (flightSeconds > 0) stages.Add(Stage("Flight", flightSeconds));

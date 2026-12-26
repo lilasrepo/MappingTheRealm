@@ -42,7 +42,7 @@ internal sealed partial class TravelHost
             return GoToFlagAsync(UiOwner);
         }
 
-        var english = Svc.Data.GetExcelSheet<TerritoryType>(ClientLanguage.English);
+        var english = Svc.Data.GetExcelSheet<TerritoryType>();
         foreach (var territory in TravelTerritories.HousingDistricts)
         {
             var count = MatchDistrict(words, english.GetRow(territory).PlaceName.Value.NameNoArticle.ExtractText());

@@ -6,5 +6,6 @@
   "Changelog": "Initial release.",
   "IconUrl": "https://s3.puni.sh/media/plugin/185/icon-5pepsxxn0j.png",
   "InternalName": "MappingTheRealm",
-  "ApplicableVersion": "any"
+  "ApplicableVersion": "any",
+  "DalamudApiLevel": 13
 }

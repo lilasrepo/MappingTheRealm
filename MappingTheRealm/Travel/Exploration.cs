@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -9,25 +9,24 @@ namespace MappingTheRealm;
 
 internal sealed partial record ExploreZone
 {
-    internal unsafe byte[] Missing()
+    internal byte[] Missing()
     {
-        var manager = MapDiscoveryManager.Instance();
-        if (manager == null || Svc.Objects.LocalPlayer == null) throw new InvalidOperationException("Discovery status unavailable.");
-        var ids = new List<byte>();
-        foreach (var region in Regions)
-            if (!manager->IsMapRegionDiscovered(MapId, region.Id)) ids.Add(region.Id);
-        return ids.ToArray();
+        // TODO(api13): CS 6966 has no MapDiscoveryManager; ExploreAsync refuses to start.
+        return [];
     }
 }
 
 internal sealed partial class TravelHost
 {
+    private static readonly bool Supported = false;
+
     internal Task ExploreAsync(ExploreZone zone, byte? only = null) =>
         ExploreAsync(Task.FromResult(zone), zone.Territory, only, UiOwner);
 
     internal Task ExploreAsync(Task<ExploreZone> catalog, uint territory, byte? only, string owner) =>
         RunRouteAsync(owner, "Explore", TerritoryLabels.ForLog(territory), async (nav, token) =>
         {
+            if (!Supported) throw new NotSupportedException("Discovery status is not available on this client.");
             var zone = await catalog.WaitAsync(token);
             if (only != null && !zone.Regions.Any(r => r.Id == only))
                 throw new ArgumentOutOfRangeException(nameof(only), "Unknown region ID.");

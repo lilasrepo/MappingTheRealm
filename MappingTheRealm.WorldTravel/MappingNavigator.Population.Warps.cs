@@ -243,7 +243,7 @@ internal partial class MappingNavigator
                         if (!_eobjSheet.TryGetRow(((LayerCommon.EventInstanceObject)instanceObject.Object).ParentData.BaseId, out EObj eObjRow))
                             continue;
 
-                        if (eObjRow.Data.RowId == 0) continue;
+                        if (eObjRow.Data == 0) continue;
 
                         var instanceLocation = new Location(
                             territoryRow.RowId,
@@ -251,9 +251,9 @@ internal partial class MappingNavigator
                             (float)Math.Round(instanceObject.Transform.Translation.Y, 3),
                             (float)Math.Round(instanceObject.Transform.Translation.Z, 3), 0);
 
-                        if (eObjRow.Data.RowId / 10000 == 85)
+                        if (eObjRow.Data / 10000 == 85)
                         {
-                            if (!_gameData.GetExcelSheet<ArrayEventHandler>()!.TryGetRow(eObjRow.Data.RowId, out ArrayEventHandler aehRow))
+                            if (!_gameData.GetExcelSheet<ArrayEventHandler>()!.TryGetRow(eObjRow.Data, out ArrayEventHandler aehRow))
                                 continue;
 
                             foreach (RowRef data in aehRow.Data)
@@ -269,9 +269,9 @@ internal partial class MappingNavigator
                                 UpsertWarpObj(eObjRow, instanceLocation, warp);
                             }
                         }
-                        else if (eObjRow.Data.RowId / 1000 == 131)
+                        else if (eObjRow.Data / 1000 == 131)
                         {
-                            Warp warp = GetOrCreateEobjWarp(eObjRow.Data.RowId, eObjRow.RowId, instanceLocation);
+                            Warp warp = GetOrCreateEobjWarp(eObjRow.Data, eObjRow.RowId, instanceLocation);
 
                             if (warp.Instances.All(i => i.OwnerId != eObjRow.RowId))
                                 warp.Instances.Add(new WarpInstance(instanceLocation, eObjRow.RowId, "obj", lgbLayer.FestivalID, lgbLayer.FestivalPhaseID));

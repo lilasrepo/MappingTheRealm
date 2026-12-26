@@ -109,19 +109,6 @@ public sealed partial class TerritoryNavigation : IDisposable
 	internal bool IsCurrentMeshReady => !LayoutDeferred && Query is not null && CurrentKey.Length > 0 && CurrentKey == _identity.Read();
 	public event Action<TerritoryMap?, FlightQuery?>? OnMapChanged;
 	public event Action<IReadOnlyList<(Vector2 Min, Vector2 Max)>, IReadOnlyList<Vector3>>? OnTilesRebuilt;
-	internal event Action<uint, Vector2, Vector2>? GroundChanged;
-	private CancellationToken _announcedGround;
-
-	internal MeshSnapshot? CurrentGround =>
-		Ground?.WalkSnapshot(CurrentKey) is { } mesh && mesh.Territory == Svc.ClientState.TerritoryType && IsCurrentMeshReady ? mesh : null;
-
-	internal void AnnounceGround()
-	{
-		if (Ground?.WalkSnapshot(CurrentKey) is not { } mesh || mesh.Lifetime == _announcedGround || CurrentGround == null)
-			return;
-		_announcedGround = mesh.Lifetime;
-		GroundChanged?.Invoke(mesh.Territory, new(-GroundTiles.WorldLimit), new(GroundTiles.WorldLimit));
-	}
 
 	private readonly TerritoryIdentity _identity = new();
 	private TerritoryLoad? _active;
@@ -129,8 +116,6 @@ public sealed partial class TerritoryNavigation : IDisposable
 	internal BuildState LoadState => _active == null ? BuildState.Unavailable :
 		!_active.Finished ? BuildState.Busy : Query != null && mapLifetime == _active.Token ? BuildState.Ready : BuildState.Failed;
 	internal CancellationToken CurrentLoadToken => _active?.Token ?? default;
-	internal MeshWork FlightWork => _active?.Work ?? MeshWork.Loading;
-	internal bool RefreshingLayout => _colliderRebuildRunning;
 	public float LoadTaskProgress => _active?.Progress ?? -1;
 
 	private readonly TerritoryWorkQueue _work = new(
@@ -154,14 +139,13 @@ public sealed partial class TerritoryNavigation : IDisposable
 
 	public void Update()
 	{
-		var loggedIn = Svc.ClientState.IsLoggedIn;
 		var watching = InCutscene;
-		var next = loggedIn && !watching ? _identity.Read() : "";
-		var resuming = LayoutDeferred && !watching && loggedIn;
+		var next = watching ? "" : _identity.Read();
+		var resuming = LayoutDeferred && !watching && Svc.ClientState.IsLoggedIn;
 		var transitioning = resuming && (Svc.Condition[ConditionFlag.BetweenAreas] ||
 			Svc.Condition[ConditionFlag.BetweenAreas51] || Svc.Objects.LocalPlayer == null ||
 			HousingWardPending(Svc.ClientState.TerritoryType));
-		LayoutDeferred = LayoutKey.DeferUpdate(watching, LayoutDeferred, loggedIn, transitioning, next);
+		LayoutDeferred = LayoutKey.DeferUpdate(watching, LayoutDeferred, Svc.ClientState.IsLoggedIn, transitioning, next);
 		if (LayoutDeferred) return;
 		var housing = resuming ? HousingWardSuffix(Svc.ClientState.TerritoryType) : "";
 		if (LayoutKey.NeedsReload(CurrentKey, next, _colliderCache?.Name, housing))
@@ -177,7 +161,7 @@ public sealed partial class TerritoryNavigation : IDisposable
 
 	public bool Reload(bool allowLoadFromCache)
 	{
-		if (CurrentKey.Length > 0 && (!Svc.ClientState.IsLoggedIn || InCutscene || LayoutDeferred)) return false;
+		if (InCutscene || LayoutDeferred) return false;
 		Retire();
 		lock (_rebuiltTilesGate)
 		{
@@ -188,7 +172,6 @@ public sealed partial class TerritoryNavigation : IDisposable
 		animations.Clear();
 		fileDoors.Clear();
 		fileDoorLeaves.Clear();
-		fileRaisedDoorLeaves = [];
 		sampling = null;
 		if (CurrentKey.Length > 0)
 		{
@@ -198,8 +181,6 @@ public sealed partial class TerritoryNavigation : IDisposable
 		}
 		return true;
 	}
-
-	private static bool InDuty => Svc.Condition[ConditionFlag.BoundByDuty] || Svc.Condition[ConditionFlag.BoundByDuty56];
 
 	internal static bool InCutscene => Svc.Condition[ConditionFlag.WatchingCutscene] ||
 		Svc.Condition[ConditionFlag.WatchingCutscene78] || Svc.Condition[ConditionFlag.OccupiedInCutSceneEvent];

@@ -22,7 +22,7 @@ internal static class TravelTerritories
         if (!IsHousing(territory) || territory.ExVersion.RowId != 0 || territory.PlaceNameZone.RowId == 0)
             return territory.ExVersion;
 
-        var cityExpansions = territories.Where(row => row.IsInUse && row.TerritoryIntendedUse.RowId == 0 &&
+        var cityExpansions = territories.Where(row => row.Unknown10 && row.TerritoryIntendedUse.RowId == 0 &&
                 row.PlaceNameZone.RowId == territory.PlaceNameZone.RowId && row.PlaceNameRegion.RowId == territory.PlaceNameRegion.RowId)
             .Select(row => row.ExVersion).DistinctBy(expansion => expansion.RowId).Take(2).ToArray();
         return cityExpansions.Length == 1 ? cityExpansions[0] : territory.ExVersion;

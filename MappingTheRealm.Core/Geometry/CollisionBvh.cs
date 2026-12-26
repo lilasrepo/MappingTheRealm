@@ -293,8 +293,8 @@ public sealed class CollisionBvh
                 const float margin = 0.4f;
                 region = new(box.Min - new Vector3(margin, 1.55f, margin), box.Max + new Vector3(margin, 1, margin));
                 if (Vector256.IsHardwareAccelerated && radius > 0) projections ??= new SweepBounds[64];
-                useDiagonals = projections != null && Vector3.GreaterThanOrEqualAll(region.Min, new(-4096))
-                    && Vector3.LessThanOrEqualAll(region.Max, new(4096));
+                useDiagonals = projections != null && VectorCompat.GreaterThanOrEqualAll(region.Min, new(-4096))
+                    && VectorCompat.LessThanOrEqualAll(region.Max, new(4096));
                 var collect = new Collect(slots, useDiagonals ? projections : null);
                 tree.OverlapLeaves(region, ref collect);
                 count = collect.Count;

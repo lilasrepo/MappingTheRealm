@@ -13,7 +13,7 @@ internal sealed unsafe class DiveMovement
     private const int UnderwaterEntryMaterial = 0x1000000;
     private const uint DiveUnlockLink = 340;
     private const int PlayerControllerOffset = 0x70B0;
-    private const string TryDiveSignature = "48 89 5C 24 ?? 57 48 81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 ?? ?? ?? ?? 48 8B 1D ?? ?? ?? ?? 48 8D 54 24 ?? 0F 57 C0";
+    private const string TryDiveSignature = MappingTheRealm.Navigation.Signatures.TryDive;
     private const string CanDiveSignature = "48 8B C4 48 89 58 08 48 89 70 18 55 57 41 56 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 0F 29 70 D8";
     private delegate* unmanaged<byte*, bool> tryDive;
     private bool resolved;

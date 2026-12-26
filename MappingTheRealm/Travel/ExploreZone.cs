@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -35,7 +35,7 @@ internal sealed partial record ExploreZone(uint Territory, uint MapId, uint Expa
         foreach (var map in data.GetExcelSheet<Map>()!.OrderByDescending(m => m.TerritoryType.ValueNullable?.Map.RowId == m.RowId))
         {
             if (map.DiscoveryFlag == 0 || map.DiscoveryIndex < 0 ||
-                map.TerritoryType.ValueNullable is not { IsInUse: true } t || t.TerritoryIntendedUse.RowId != 1) continue;
+                map.TerritoryType.ValueNullable is not { Unknown10: true } t || t.TerritoryIntendedUse.RowId != 1) continue;
             var key = (t.RowId,(int)map.DiscoveryIndex,map.DiscoveryArrayByte,(uint)map.DiscoveryFlag);
             if (shared.TryGetValue(key,out var existing))
             {

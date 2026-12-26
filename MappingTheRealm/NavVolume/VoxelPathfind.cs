@@ -183,8 +183,8 @@ public partial class VoxelPathfind
     internal int PreferredFlightGoal(Vector3 start, Vector3[] targets, bool raycast, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        bool Inside(Vector3 p) => Vector3.GreaterThanOrEqualAll(p, _volume.RootTile.BoundsMin) &&
-            Vector3.LessThanAll(p, _volume.RootTile.BoundsMax);
+        bool Inside(Vector3 p) => VectorCompat.GreaterThanOrEqualAll(p, _volume.RootTile.BoundsMin) &&
+            VectorCompat.LessThanAll(p, _volume.RootTile.BoundsMax);
         if (!Inside(start)) return 0;
         var origin = _volume.FindLeafVoxel(start);
         if (!origin.empty || targets.Length < 2) return 0;

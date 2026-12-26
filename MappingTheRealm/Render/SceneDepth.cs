@@ -16,7 +16,7 @@ public class SceneDepth : IDisposable
     public unsafe bool Update(RenderContext ctx)
     {
         var rtm = RenderTargetManager.Instance();
-        var depth = rtm != null ? rtm->DepthStencil : null;
+        var depth = rtm != null ? *(FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture**)((byte*)rtm + 0x70) : null;
         if (depth == null || depth->D3D11Texture2D == null)
             return false;
 

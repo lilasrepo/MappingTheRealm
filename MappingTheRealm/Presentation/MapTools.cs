@@ -126,25 +126,9 @@ internal sealed partial class MapTools(NavigationSession session, WorldTravelUI 
             args.AddMenuItem(new MenuItem { Name="Guide to selected quest with MTR",OnClicked=_=>guide.GuideSelected() });
             return;
         }
-        if (args.AddonName=="Teleport")
-        {
-            var tp=AgentTeleport.Instance();
-            if (tp==null || tp->AetheryteList==null || tp->ContextMenuAetheryteIndex>=tp->AetheryteCount ||
-                tp->ContextMenuAetheryteIndex>=tp->AetheryteList->Count) return;
-            var entry=(*tp->AetheryteList)[tp->ContextMenuAetheryteIndex];
-            if (entry.AetheryteId!=0 && !entry.IsApartment && !entry.IsSharedHouse)
-                args.AddMenuItem(new MenuItem { Name="Travel to aetheryte with MTR",OnClicked=_=>Run(ToCrystal(entry.AetheryteId)) });
-            return;
-        }
-        var context = AgentContext.Instance();
-        if (context!=null && target.TargetContentId!=0 && context->TargetContentId==target.TargetContentId)
-        {
-            var house=context->HouseId;
-            if (house.Id!=0 && house.WorldId==player.CurrentWorld.RowId && TravelTerritories.IsHousing(house.TerritoryTypeId) &&
-                !house.IsApartment && house.WardIndex is >=0 and <30 && house.PlotIndex is >=0 and <60)
-                args.AddMenuItem(new MenuItem { Name=$"MTR to ward {house.WardIndex+1}, plot {house.PlotIndex+1}",
-                    OnClicked=_=>Run(travel.TravelAsync(house.TerritoryTypeId,null,house.WardIndex+1,house.PlotIndex+1))});
-        }
+        // TODO(api13): AgentTeleport.ContextMenuAetheryteIndex is unknown on TC, no menu entry in the Teleport window.
+        if (args.AddonName=="Teleport") return;
+        // TODO(api13): AgentContext.HouseId is unknown on TC, no "MTR to ward" entry.
         if (target.TargetObject is { } obj && obj.GameObjectId!=player.GameObjectId && obj.IsTargetable)
         {
             var objectId=obj.GameObjectId;

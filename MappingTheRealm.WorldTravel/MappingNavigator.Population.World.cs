@@ -13,7 +13,7 @@ internal partial class MappingNavigator
     {
         TerritoryType[] territories = _territorySheet
             .Where(x => !x.Name.ExtractText().EndsWith("_test", StringComparison.Ordinal)).ToArray();
-        TerritoryType[] overWorldTerritories = territories.Where(x => x.IsInUse).ToArray();
+        TerritoryType[] overWorldTerritories = territories.Where(x => x.Unknown10).ToArray();
 
         var questLayerData = new Dictionary<string, Dictionary<uint,
             (List<(uint baseId, Location loc)> eobjs, List<Location> popranges)>>();
@@ -219,7 +219,7 @@ internal partial class MappingNavigator
                         if (!_eobjSheet.TryGetRow(((LayerCommon.EventInstanceObject)instanceObject.Object).ParentData.BaseId, out EObj eObj))
                             continue;
 
-                        if (eObj.Data.RowId != aetheryte.RowId) continue;
+                        if (eObj.Data != aetheryte.RowId) continue;
 
                         LayerCommon.InstanceObject popRangeObj = layer.InstanceObjects.FirstOrDefault(
                             x => x.AssetType == LayerEntryType.PopRange && x.InstanceId == aetheryte.Level.RowId);
