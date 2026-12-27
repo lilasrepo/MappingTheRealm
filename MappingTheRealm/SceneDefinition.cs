@@ -1,3 +1,4 @@
+using FFXIVClientStructs.FFXIV.Client.Game.InstanceContent;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer;
 using MappingTheRealm.Scene;
@@ -10,6 +11,7 @@ namespace MappingTheRealm.Navigation;
 public readonly record struct LayoutShape(Transform Transform, Vector3 Min, Vector3 Max);
 
 public readonly record struct BackgroundPart(ulong Key, Transform Transform, uint Crc, ulong Material, ulong Mask, bool Analytic);
+internal readonly record struct RaisedDoorLeaf(BackgroundPart Part, LayoutShape? Shape, string? Path);
 
 public readonly record struct LayoutCollider(ulong Key, Transform Transform, uint Crc, ulong Material, ulong Mask, ColliderType Type)
 {
@@ -36,10 +38,45 @@ public class SceneDefinition
     internal uint FilterKey;
 
     internal HashSet<ulong> AutoDoorLeaves = [];
+    internal Dictionary<ulong, RaisedDoorLeaf> RaisedDoorLeaves = [];
+    internal readonly Dictionary<uint, Vector3> EncounterArenas = [];
 
-    internal void ApplyDoorStates(Dictionary<ulong, LayoutCollider> doors, HashSet<ulong> leaves)
+    internal void ApplyEncounterStates(Dictionary<uint, Vector3> arenas, System.ReadOnlySpan<DynamicEvent> events)
     {
-        if (leaves.Count != 0) BgParts.RemoveAll(part => leaves.Contains(part.Key));
+        const float markerRadius = 30;
+        for (int i = 0; i < Colliders.Count; i++)
+        {
+            var collider = Colliders[i];
+            if (!collider.ConditionalBody || !arenas.TryGetValue((uint)(collider.Key >> 32), out var center))
+                continue;
+            DynamicEventState? state = null;
+            foreach (ref readonly var encounter in events)
+            {
+                if (encounter.DynamicEventId == 0 || !(Vector3.DistanceSquared(center, encounter.MapMarker.Position) <= markerRadius * markerRadius))
+                    continue;
+                if (state.HasValue)
+                {
+                    state = null;
+                    break;
+                }
+                state = encounter.State;
+            }
+            if (state is DynamicEventState.Inactive or DynamicEventState.Register or DynamicEventState.Warmup or DynamicEventState.Battle)
+                Colliders[i] = collider with { Active = state == DynamicEventState.Battle };
+        }
+    }
+
+    internal void ApplyDoorStates(Dictionary<ulong, LayoutCollider> doors, HashSet<ulong> leaves, Dictionary<ulong, RaisedDoorLeaf> raised)
+    {
+        if (leaves.Count != 0 || raised.Count != 0)
+            BgParts.RemoveAll(part => leaves.Contains(part.Key) || raised.ContainsKey(part.Key));
+        RaisedDoorLeaves = raised;
+        foreach (var (part, shape, path) in raised.Values)
+        {
+            BgParts.Add(part);
+            if (shape is { } analytic) AnalyticShapes[part.Crc] = analytic;
+            if (path != null) MeshPaths[part.Crc] = path;
+        }
         if (doors.Count == 0) return;
         for (int i = 0; i < Colliders.Count; i++)
         {
@@ -142,6 +179,7 @@ public class SceneDefinition
 
     internal void ClearCapture()
     {
+        if (RaisedDoorLeaves.Count != 0) RaisedDoorLeaves = [];
         TerritoryID = CFCID = 0;
         FestivalLayers.Clear();
         ZoneSGs.Clear();

@@ -31,6 +31,8 @@ internal sealed class NavigationPreferences
 
 internal sealed class DisplayPreferences
 {
+    internal bool DetailedStatusHud;
+    internal bool UseDtrBar;
     internal bool ShowWaypoints;
     internal bool ShowCollision;
     internal bool ShowFishingOnGameMap;
@@ -68,14 +70,13 @@ internal sealed class MovementPreferences
 internal sealed class FlightPreferences
 {
     internal float Randomness = 1f;
-    internal int BuildCores = 1;
 }
 
 internal readonly record struct RemoteWalkSettings(uint[] Disabled, bool Jumps, int Workers);
 
 internal sealed class GroundPreferences
 {
-    internal RemoteWalkSettings CaptureRemoteWalks() => new([.. DisabledTerritories], AllowJumps, WorkerCount);
+    internal RemoteWalkSettings CaptureRemoteWalks(bool useJumps = true) => new([.. DisabledTerritories], useJumps && AllowJumps, WorkerCount);
 
     internal bool AutoBuildFishing;
     internal HashSet<uint> DisabledTerritories = [];
@@ -83,11 +84,13 @@ internal sealed class GroundPreferences
     internal float MaxDrop = 9f;
     internal bool AutomaticDropLimit = true;
     internal int BuildThreads;
-    // porting-note(TC): upstream uses every core but one; that load crashed a client on an unstable CPU.
+    // porting-note(TC): upstream uses half the cores on a new install and every core but one otherwise; that load crashed a client on an unstable CPU.
     private const int DefaultWorkers = 4;
+    internal static int FirstInstallWorkerCount => Math.Clamp(Environment.ProcessorCount / 2, 1, DefaultWorkers);
+    internal static int AutomaticWorkerCount => Math.Clamp(Environment.ProcessorCount - 1, 1, DefaultWorkers);
     internal int WorkerCount => BuildThreads > 0
         ? Math.Min(BuildThreads, Environment.ProcessorCount)
-        : Math.Clamp(Environment.ProcessorCount - 1, 1, DefaultWorkers);
+        : AutomaticWorkerCount;
     internal bool LowestPriority;
     internal bool ReleaseMemoryAfterBuild;
 }

@@ -550,8 +550,8 @@ internal sealed partial class WorldTravelUI(
             var step = steps[i];
             var done = stepIndex >= 0 && i < stepIndex;
             var current = i == stepIndex;
-            var pride = WorldTravelTheme.Kind == UiThemeKind.Pride;
-            var accent = pride ? WorldTravelTheme.Tint(i) : WorldTravelTheme.Accent;
+            var pride = WorldTravelTheme.IsPride(ThemePart.Route);
+            var accent = pride ? WorldTravelTheme.Rainbow[i % WorldTravelTheme.Rainbow.Length] : WorldTravelTheme.Route;
             var start = ImGui.GetCursorScreenPos();
             ImGui.PushID(i);
             ImGui.InvisibleButton("##step", new Vector2(width, row));
@@ -612,6 +612,12 @@ internal sealed partial class WorldTravelUI(
                 {
                     preferences.DrawLanguage();
                     if (ImGui.Button(L.T("Setup.Open"))) setup.Open();
+                }
+                using (BeginCard(L.T("Status display")))
+                {
+                    var prefs = NavigationPreferences.Current;
+                    if (SwitchRow(L.T("Replace status bar with DTR entry"), ref prefs.Display.UseDtrBar))
+                        prefs.NotifyModified();
                 }
                 TravelProfiles();
                 using (BeginCard(L.T("Movement"), Svc.ClientState.IsLoggedIn ? "this character" : "defaults"))

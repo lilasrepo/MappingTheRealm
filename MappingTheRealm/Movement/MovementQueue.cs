@@ -35,7 +35,16 @@ public sealed class MovementQueue : IDisposable, IReceiver
         delivery.Close();
     }
 
-    internal string? LastFailure { get; private set; }
+    internal int FailureCount { get; private set; }
+    internal string? LastFailure
+    {
+        get;
+        private set
+        {
+            field = value;
+            FailureCount++;
+        }
+    }
     internal string? LastEvent { get; private set; }
 
     public void Stop()
@@ -125,8 +134,6 @@ public sealed class MovementQueue : IDisposable, IReceiver
 
     internal bool RideAround(Vector3 position) => Start(new(position, Mode.RideAround, 0), false);
 
-    internal bool WalkToFacing(Vector3 position, float yaw) => Start(new(position, Mode.Walk, 0, yaw), false);
-
     public bool JumpTo(Vector3 dest) => Start(new(dest, Mode.Jump, 0), false);
 
     internal bool FollowDirect(List<Waypoint> route, bool planar, bool canRetry = false)
@@ -157,7 +164,7 @@ public sealed class MovementQueue : IDisposable, IReceiver
             follower.BeginNewMove();
         }
 
-        var ground = request is { Mode: Mode.Walk, ArrivalYaw: null, Direct: false } && territory.HasDutyGates
+        var ground = request is { Mode: Mode.Walk, Direct: false } && territory.HasDutyGates
             ? territory.Ground?.CollisionVersion() : null;
         delivery.Begin(request, territory.CurrentLoadToken, repath, ground);
         return true;
@@ -165,9 +172,7 @@ public sealed class MovementQueue : IDisposable, IReceiver
 
     private Task<List<Waypoint>> Plan(Request request, CancellationToken token)
     {
-        var (dest, mode, range, yaw) = request;
-        if (yaw is { } facing)
-            return RequireFacingWalkAsync(dest, facing, token);
+        var (dest, mode, range) = request;
         if (mode == Mode.Jump)
         {
             var sprintReady = GroundMovement.SprintReady();
@@ -182,11 +187,8 @@ public sealed class MovementQueue : IDisposable, IReceiver
         var excluded = follower.SnapshotFailedTransfers();
         return territory.QueryOwnGroundPath(Svc.Objects.LocalPlayer?.Position ?? default, dest, fly, range,
             excluded.Snapshot, excluded.Transfers, excluded.RetryFailedTransfer, excluded.Exhausted, token, rideAround: rideAround,
-            approachGate: mode == Mode.Walk && range == 0 && territory.HasDutyGates);
+            approachGate: mode == Mode.Walk && range == 0 && territory.HasDutyGates, useJumps: follower.UseJumps);
     }
-
-    private async Task<List<Waypoint>> RequireFacingWalkAsync(Vector3 destination, float yaw, CancellationToken token) =>
-        await PlanFacingWalk(destination, yaw, token) ?? throw new InvalidOperationException("No walking route reaches the selected fishing stand.");
 
     internal async Task<GroundRoute?> PlanFacingWalk(Vector3 destination, float yaw, CancellationToken token)
     {

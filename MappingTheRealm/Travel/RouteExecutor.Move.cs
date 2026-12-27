@@ -387,13 +387,13 @@ internal sealed partial class RouteExecutor
                     : command.Position;
                 if (interactionFlight && npcLandingPath is null)
                 {
-                    var target = FindLiveInteractionTargetForMove(command, interactionRangeBaseId);
-                    npcFlight = terminalApproach ? IsTerminalNpc(target) : IsNpc(target, interactionRangeBaseId);
-                    if (npcFlight && localNavigation.MeshStatus() is { GroundReady: false, IsBuilding: true })
+                    if (flightMovePath is null && localNavigation.MeshStatus() is { GroundReady: false, IsBuilding: true })
                     {
                         commandStarted = DateTime.UtcNow;
                         return;
                     }
+                    var target = FindLiveInteractionTargetForMove(command, interactionRangeBaseId);
+                    npcFlight = terminalApproach ? IsTerminalNpc(target) : IsNpc(target, interactionRangeBaseId);
                     if (npcFlight)
                         npcLandingPath = terminalApproach && plannedNpcLanding is { } planned &&
                             Vector3.DistanceSquared(planned.Start, flyer.Position) <= 1f
@@ -411,8 +411,8 @@ internal sealed partial class RouteExecutor
                     if ((uint)CurrentRouteStepIndex < (uint)CurrentRouteSteps.Length)
                     {
                         var step = CurrentRouteSteps[CurrentRouteStepIndex];
-                        outcome.RejectedFlight = routeFlightChecks?.GroundAlternatives.TryAdd(
-                            new FlightLeg(step.FromTerritoryId, step.From, step.To), null) == true;
+                        outcome.RejectedFlight = routeFlightChecks?.RejectFlight(
+                            new FlightLeg(step.FromTerritoryId, step.From, step.To)) == true;
                     }
                     outcome.Failed = true;
                     outcome.FailureReason = npcFlight
@@ -515,7 +515,7 @@ internal sealed partial class RouteExecutor
                 : Vector3.Distance(player.Position, command.Position);
             var inInteractionRange = requiresInteractionRange &&
                                      IsInInteractionRange(command, interactionRangeBaseId,
-                                         pathfinding ? null : "move completed");
+                                         pathfinding ? null : "move completed", moveFinished);
             outcome.Complete = requiresInteractionRange
                 ? inInteractionRange && !pathfinding
                 : moveFinished && distance <= 1.5f && !IsGroundExit();
@@ -672,7 +672,7 @@ internal sealed partial class RouteExecutor
 
     private bool TryJumpAfterGroundStall(Vector3? position)
     {
-        if (triedGroundStallJump || !IsLocalPlayerGrounded())
+        if (!movementConfiguration.UseJumps || triedGroundStallJump || !IsLocalPlayerGrounded())
             return false;
 
         triedGroundStallJump = true;

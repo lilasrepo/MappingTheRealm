@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Numerics;
+using FFXIVClientStructs.FFXIV.Client.Game.InstanceContent;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -50,14 +52,25 @@ public sealed partial class TerritoryNavigation
 
     private Dictionary<ulong, LayoutCollider> fileDoors = [];
     private HashSet<ulong> fileDoorLeaves = [];
+    private Dictionary<ulong, RaisedDoorLeaf> fileRaisedDoorLeaves = [];
+    private Dictionary<uint, Vector3> encounterArenas = [];
 
     internal void StabilizeLayout(SceneDefinition scene)
     {
         ColliderSurvey.Stabilize(scene, animations);
-        scene.ApplyDoorStates(fileDoors, fileDoorLeaves);
+        ApplyLayoutStates(scene);
     }
 
-    private static (Dictionary<ulong, LayoutCollider> Boxes, HashSet<ulong> Leaves) ReadDoors(SceneDefinition scene)
+    private unsafe void ApplyLayoutStates(SceneDefinition scene)
+    {
+        scene.ApplyDoorStates(fileDoors, fileDoorLeaves, fileRaisedDoorLeaves);
+        if (encounterArenas.Count == 0) return;
+        var director = PublicContentOccultCrescent.GetInstance();
+        if (director != null)
+            scene.ApplyEncounterStates(encounterArenas, director->DynamicEventContainer.Events);
+    }
+
+    private static (Dictionary<ulong, LayoutCollider> Boxes, HashSet<ulong> Leaves, Dictionary<ulong, RaisedDoorLeaf> Raised, Dictionary<uint, Vector3> Arenas) ReadLayoutStates(SceneDefinition scene)
     {
         try
         {
@@ -66,12 +79,12 @@ public sealed partial class TerritoryNavigation
             var doors = new Dictionary<ulong, LayoutCollider>();
             foreach (var box in layout.Colliders)
                 if (box.ClosedDoor || box.AutoDoor) doors[box.Key] = box;
-            return (doors, layout.AutoDoorLeaves);
+            return (doors, layout.AutoDoorLeaves, layout.RaisedDoorLeaves, layout.EncounterArenas);
         }
         catch (Exception ex)
         {
-            Svc.Log.Warning(ex, "Could not read door states for territory {Territory}", scene.TerritoryID);
-            return ([], []);
+            Svc.Log.Warning(ex, "Could not read layout states for territory {Territory}", scene.TerritoryID);
+            return ([], [], [], []);
         }
     }
 
@@ -115,19 +128,21 @@ public sealed partial class TerritoryNavigation
                 captureBytes += middle.Bytes + last.Bytes;
                 (key, diskKey, scene) = (last.Key, last.DiskKey, last.Scene);
             }
-            if (scene.Colliders.Exists(box => box.IsDoorBox))
+            var (doors, leaves, raised, arenas) = await Task.Run(() => ReadLayoutStates(scene), token);
+            await Svc.Framework.Run(() =>
             {
-                var (doors, leaves) = await Task.Run(() => ReadDoors(scene), token);
-                await Svc.Framework.Run(() =>
+                if (_active != load) return;
+                if (scene.Colliders.Exists(box => box.IsDoorBox))
                 {
-                    if (_active != load) return;
                     fileDoors = doors;
                     fileDoorLeaves = leaves;
-                    HasDutyGates = Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ||
-                        Svc.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty56];
-                    scene.ApplyDoorStates(doors, leaves);
-                }, token);
-            }
+                    HasDutyGates = InDuty;
+                }
+                fileRaisedDoorLeaves = raised;
+                encounterArenas = arenas;
+                foreach (var leaf in raised.Keys) animations.Remove(leaf);
+                ApplyLayoutStates(scene);
+            }, token);
             var housing = TravelTerritories.IsHousing(scene.TerritoryID);
             if (!housing) Interlocked.CompareExchange(ref sampling, null, load);
             HousingLayout? plots = null;
@@ -213,29 +228,47 @@ public sealed partial class TerritoryNavigation
         return (key, diskKey, scene, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
-    internal static void PrebuildFlight(DirectoryInfo directory, string key, SceneDefinition scene, FlightMapBuilder builder, CancellationToken token, Action onColumn)
+    internal static void PrebuildFlight(DirectoryInfo directory, string key, SceneDefinition scene, FlightMapBuilder builder, CancellationToken token, Action onColumn, Action<MeshWork> onBuild)
     {
         var cache = new FileInfo(Path.Combine(directory.FullName, key + ".navmesh"));
         using var guard = new MeshFileLock(cache.FullName, token);
+        HashSet<(int X, int Z)>? changed = null;
         if (cache.Exists)
         {
             try
             {
                 using var reader = new BinaryReader(cache.OpenRead());
                 FlightCache.Header(reader, builder.Map.CustomizationVersion);
-                ValidateColliderFile(cache.FullName);
-                return;
+                var saved = ReadColliderBaseline(cache);
+                if (HasRaisedDoorSnapshots(scene, saved)) return;
+                reader.BaseStream.Position = 0;
+                var cached = FlightCache.Read(reader, builder.Map.CustomizationVersion, out _, token: token);
+                if (cached.Volume is { } volume)
+                {
+                    var axis = builder.ColumnAxis;
+                    changed = ChangedTiles(saved, ColliderSurvey.Snapshot(scene, builder.Scene), builder.BoundsMin,
+                        axis.Width, axis.Width, axis.Count, axis.Border);
+                    builder.Map = builder.Map with { Volume = volume };
+                }
             }
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
             {
                 Log($"Rebuilding outdated flight cache: {ex.Message}");
             }
         }
-        builder.BuildTiles(onColumn, NavigationPreferences.Current.Flight.BuildCores, token);
+        onBuild(MeshActivity.Flight(changed?.Count, builder.ColumnCount));
+        builder.BuildTiles(onColumn, NavigationPreferences.Current.Ground.WorkerCount, token, changed);
         token.ThrowIfCancellationRequested();
         PublishFlight(cache, scene, builder);
         ValidateColliderFile(cache.FullName);
     }
+
+    internal static bool HasRaisedDoorSnapshots(string path, SceneDefinition scene) =>
+        HasRaisedDoorSnapshots(scene, ReadColliderBaseline(new FileInfo(path)));
+
+    private static bool HasRaisedDoorSnapshots(SceneDefinition scene, Dictionary<ColliderKey, ColliderSnapshot> saved) =>
+        scene.RaisedDoorLeaves.Values.All(leaf => saved.TryGetValue(new(true, leaf.Part.Key), out var prior) &&
+            ColliderState.SameStatic(prior.State, ColliderSurvey.Background(scene, leaf.Part)));
 
     private static Dictionary<ColliderKey, ColliderSnapshot> PublishFlight(FileInfo cache, SceneDefinition scene, FlightMapBuilder builder)
     {
@@ -308,8 +341,8 @@ public sealed partial class TerritoryNavigation
             load.Token.ThrowIfCancellationRequested();
             builder ??= new FlightMapBuilder(scene);
             if (!load.Finished)
-                load.Start(builder.ColumnCount);
-            builder.BuildTiles(load.Finished ? null : load.TileFinished, NavigationPreferences.Current.Flight.BuildCores, load.Token, changed);
+                load.Start(builder.ColumnCount, MeshActivity.Flight(changed?.Count, builder.ColumnCount));
+            builder.BuildTiles(load.Finished ? null : load.TileFinished, NavigationPreferences.Current.Ground.WorkerCount, load.Token, changed);
             load.Token.ThrowIfCancellationRequested();
             repack = false;
             var baseline = PublishFlight(cache, scene, builder);

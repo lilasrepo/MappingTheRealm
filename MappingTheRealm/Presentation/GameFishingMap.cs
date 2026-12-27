@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
-using FFXIVClientStructs.FFXIV.Client.System.Input;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using MappingTheRealm.IO;
@@ -37,11 +36,12 @@ internal sealed partial class GameFishingMap(NavigationSession session, TravelUI
     {
         var pressed = pressedStand;
         pressedStand = null;
-        var wasDown = leftDown;
-        leftDown = Debug.WorldPicker.IsDown(1);
+        var down = Debug.WorldPicker.IsDown(1);
+        var justPressed = down && !leftDown;
+        var justReleased = !down && leftDown;
+        leftDown = down;
         var input = UIInputData.Instance();
-        var cursor = input == null ? default : input->CursorInputs;
-        var focused = cursor.IsGameWindowFocused || Debug.WorldPicker.GameFocused;
+        var focused = input != null && input->CursorInputs.IsGameWindowFocused || Debug.WorldPicker.GameFocused;
         tools.BeginFrame(focused);
         var settings = NavigationPreferences.Current.Display;
         if (!settings.ShowReachable || Svc.Objects.LocalPlayer == null || reachability.Expired) reachability.Clear();

@@ -1,6 +1,7 @@
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer;
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using GraphicsObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
@@ -31,6 +32,7 @@ internal static unsafe class LayoutCapture
         foreach (var (_, terrain) in layout->Terrains)
             scene.Terrains.Add($"{terrain.Value->PathString}/collision");
 
+        HashSet<ulong>? moving = null;
         ReadOnlySpan<InstanceType> types = [InstanceType.BgPart, InstanceType.CollisionBox, InstanceType.ExitRange,
             InstanceType.PopRange, InstanceType.EventRange, InstanceType.ClientPath, TcLayout.WaterRange];
         foreach (var type in types)
@@ -39,9 +41,21 @@ internal static unsafe class LayoutCapture
             if (instances == null)
                 continue;
             foreach (var (key, entry) in *instances)
+            {
+                if (type is InstanceType.BgPart or InstanceType.CollisionBox && ColliderSurvey.IsProgressGroup(key))
+                {
+                    moving ??= MovingProgressGroups(layout);
+                    if (moving.Count != 0 && Terrain.GroundTiles.InGroup(key, moving))
+                        continue;
+                }
                 Capture(scene, layout, type, key, entry.Value);
+            }
         }
     }
+
+    // TODO(api13): CS 6966 maps neither SharedGroupLayoutInstance.ActionController1/2 nor SGActionController, so moving
+    // Cosmic Exploration groups are not left out of the scene (same as upstream 2.0.0.0).
+    private static HashSet<ulong> MovingProgressGroups(LayoutManager* layout) => [];
 
     private static void Capture(SceneDefinition scene, LayoutManager* layout, InstanceType type, ulong key, ILayoutInstance* instance)
     {

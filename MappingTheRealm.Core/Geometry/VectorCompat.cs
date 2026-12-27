@@ -22,6 +22,14 @@ public static class VectorCompat
         (Vector128.LessThan(left.AsVector128(), right.AsVector128()).ExtractMostSignificantBits() & Xyz) == Xyz;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool LessThanAny(Vector3 left, Vector3 right) =>
+        (Vector128.LessThan(left.AsVector128(), right.AsVector128()).ExtractMostSignificantBits() & Xyz) != 0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool GreaterThanOrEqualAny(Vector3 left, Vector3 right) =>
+        (Vector128.GreaterThanOrEqual(left.AsVector128(), right.AsVector128()).ExtractMostSignificantBits() & Xyz) != 0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool EqualsAll(Vector3 left, Vector3 right) => left == right;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -37,7 +37,7 @@
 | `/mtr stop` | 停止移動 |
 | `/mtr rebuild` | 重建目前區域的導航資料（尋路異常時使用） |
 
-**注意**：AutoDuty、GatherBuddyReborn 等其他插件仍然需要 vnavmesh，兩個可以同時安裝。
+**注意**：AutoDuty、Ice's Cosmic Exploration 等其他插件仍然需要 vnavmesh，兩個可以同時安裝。
 
 ## 繁中版差異
 

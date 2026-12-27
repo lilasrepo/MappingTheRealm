@@ -117,7 +117,7 @@ internal sealed partial class RouteExecutor : IDisposable
         Vector3 goal,
         CancellationToken cancellationToken,
         ulong excludedWarp,
-        Predicate<Vector3>? areaContains)
+        Predicate<Vector3>? areaContains, bool transportOnly)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         var queryCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -132,13 +132,13 @@ internal sealed partial class RouteExecutor : IDisposable
             localDiveApproach = null;
             if (routeFlightChecks is { } checks)
                 checks.Restrictions = await ReadRestrictionVolumesAsync(startTerritoryId, queryCancellation.Token).ConfigureAwait(false);
-            bool? directGoalReachable = null;
+            bool? directGoalReachable = transportOnly ? false : null;
             Vector3? directWalkPartialEnd = null;
             float? directFlightLength = null;
             List<Vector3>? diveFlightPath = null;
             var diveFlightGoal = goal;
             float? directWalkLength = null;
-            if (goalTerritoryId == startTerritoryId &&
+            if (!transportOnly && goalTerritoryId == startTerritoryId &&
                 startTerritoryId == Svc.ClientState.TerritoryType)
             {
                 var alreadyComplete = await Svc.Framework.RunOnFrameworkThread(() =>
@@ -200,7 +200,19 @@ internal sealed partial class RouteExecutor : IDisposable
                     : null;
                 if (airborneNpc && crystalApproach is null)
                     interactionApproach = await TryNpcLandingAsync(start, queryCancellation.Token).ConfigureAwait(false);
-                if (interactionApproach is null)
+                var checkedFlight = terminal && areaContains is null && interactionApproach is null && crystalApproach is null &&
+                    !requireGroundTravel && useFlight && routeFlightChecks != null &&
+                    !routeFlightChecks.GroundAlternatives.ContainsKey(new(startTerritoryId, start, goal)) &&
+                    Vector3.Distance(start, goal) > Math.Max(localWalkThreshold, minMountDistance) &&
+                    !localNavigation.IsDivePosition(start) && !localNavigation.IsDivePosition(goal);
+                if (checkedFlight)
+                    directFlightLength = await FindDirectFlightLengthAsync(startTerritoryId, start, goal, queryCancellation.Token,
+                        checks: routeFlightChecks).ConfigureAwait(false);
+                if (directFlightLength is { } flight &&
+                    routeFlightChecks?.Landings.ContainsKey(new(startTerritoryId, start, goal)) == false &&
+                    WalkingPathValidation.FlightBeatsGround(goal - start, terminalInteractableRange, flight))
+                    directGoalReachable = false;
+                else if (interactionApproach is null)
                 {
                     var directPath = await FindDirectPath(start, goal, queryCancellation.Token).ConfigureAwait(false);
                     directGoalReachable = directPath.Reachable;
@@ -232,6 +244,8 @@ internal sealed partial class RouteExecutor : IDisposable
                         Svc.Log.Information("MappingTheRealm planning to reachable ground {Approach} near interactable {BaseId} at {Goal}",
                             approach.Position, terminalInteractableBaseId, goal);
                         goal = approach.Position;
+                        checkedFlight = false;
+                        directFlightLength = null;
                         directGoalReachable = approach.Flying ? null : true;
                         directWalkLength = approach.Flying ? null : approach.Length;
                         if (approach.Flying && useFlight)
@@ -255,10 +269,20 @@ internal sealed partial class RouteExecutor : IDisposable
                     }
                 }
 
-                directFlightLength ??= await FindDirectFlightLengthAsync(startTerritoryId, start, goal, queryCancellation.Token,
+                if (!checkedFlight || diveFlightPath != null)
+                    directFlightLength ??= await FindDirectFlightLengthAsync(startTerritoryId, start, goal, queryCancellation.Token,
                         goal == diveFlightGoal ? diveFlightPath : null, checks: routeFlightChecks,
                         walkChecked: directGoalReachable.HasValue, walkLength: directWalkLength)
                     .ConfigureAwait(false);
+                if (terminal && directFlightLength is null && directGoalReachable == false && interactionApproach is null &&
+                    !walkToDoor && crystalApproach is null && useFlight && !requireGroundTravel &&
+                    await FindObjectFlightApproachAsync(start, goal, queryCancellation.Token).ConfigureAwait(false) is { } landing)
+                {
+                    goal = landing.Floor;
+                    localInteractionApproach = goal;
+                    directFlightLength = landing.Length;
+                    directWalkPartialEnd = null;
+                }
                 if (directFlightLength.HasValue)
                     routeFlightChecks?.Confirmed.Add(new(startTerritoryId, start, goal));
                 var endpointDistance = Vector3.Distance(start, goal);
@@ -340,9 +364,10 @@ internal sealed partial class RouteExecutor : IDisposable
 
     private readonly record struct PlanningSnapshot(RuntimeQueryContext Runtime, Navigation.RemoteWalkSettings Remote);
 
-    private PlanningSnapshot CapturePlanningSnapshot(uint territory, Vector3 start, FlightRouteChecks? checks) =>
-        new(core.CaptureRuntimeSnapshot(territory, start),
-            checks == null ? default : Navigation.NavigationPreferences.Current.Ground.CaptureRemoteWalks());
+    private PlanningSnapshot CapturePlanningSnapshot(uint territory, Vector3 start, FlightRouteChecks? checks,
+        uint? destination = null, bool report = false) =>
+        new(destination.HasValue ? CaptureRouteOrigin(territory, start, destination.Value, report) : core.CaptureRuntimeSnapshot(territory, start),
+            checks == null ? default : Navigation.NavigationPreferences.Current.Ground.CaptureRemoteWalks(PlanningOptions.UseJumps));
 
     private async Task<T> RunSnapshotQueryAsync<T>(
         uint startTerritoryId,
