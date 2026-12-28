@@ -12,7 +12,7 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DalamudLibPath>$(MSBuildThisFileDirectory)..\..\..\ref\_dalamud_api13\</DalamudLibPath>
     <AssemblyName>MappingTheRealm</AssemblyName>
-    <Version>2.0.0.401</Version>
+    <Version>2.0.0.501</Version>
 	<IconUrl>https://s3.puni.sh/media/plugin/185/icon-5pepsxxn0j.png</IconUrl>
     <AllowedReferenceRelatedFileExtensions Condition="'$(Configuration)' == 'Release'">.dll.config</AllowedReferenceRelatedFileExtensions>
   </PropertyGroup>
