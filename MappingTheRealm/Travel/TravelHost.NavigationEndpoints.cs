@@ -39,11 +39,11 @@ internal sealed partial class TravelHost
             (point, xz, y) => local.FindNearbyGround(Position(point), Extent(xz), Extent(y)));
         shutdown.PublishFunc(plugin.GetIpcProvider<Vector3, bool, float, Vector3?>("MappingTheRealm.GetFloor"),
             (point, unreachable, radius) => local.Floor(Position(point), unreachable, Extent(radius)));
-        shutdown.PublishFunc(plugin.GetIpcProvider<Vector3, float, float, CancellationToken, Task<WalkableGrid?>>("MappingTheRealm.GetWalkableGrid"),
-            async (center, radius, cellSize, token) =>
+        shutdown.PublishFunc(plugin.GetIpcProvider<Vector3, float, float, float, CancellationToken, Task<WalkableGrid?>>("MappingTheRealm.GetWalkableGrid"),
+            async (center, radius, cellSize, rotation, token) =>
             {
                 using var request = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
-                return await local.WalkableGridAsync(Position(center), Extent(radius), Extent(cellSize), request.Token);
+                return await local.WalkableGridAsync(Position(center), Extent(radius), Extent(cellSize), rotation, request.Token);
             });
         var groundChanged = plugin.GetIpcProvider<uint, Vector2, Vector2, object>("MappingTheRealm.GroundChanged");
         void AnnounceGround(uint territory, Vector2 min, Vector2 max)
@@ -55,6 +55,8 @@ internal sealed partial class TravelHost
         shutdown.Append(() => local.GroundChanged -= AnnounceGround);
         shutdown.PublishFunc(plugin.GetIpcProvider<Vector3, Vector3, bool, CancellationToken, Task<Vector3[]>>("MappingTheRealm.CalculatePath"),
             async (from, to, fly, token) => (await QueryPathAsync(from, to, fly, token)).ToArray());
+        shutdown.PublishFunc(plugin.GetIpcProvider<Vector3, Vector3, float, CancellationToken, Task<Vector3[]>>("MappingTheRealm.CalculateWalkingPath"),
+            async (from, to, maxDrop, token) => (await QueryPathAsync(from, to, false, token, walkOnly: true, Extent(maxDrop))).ToArray());
         shutdown.PublishFunc(plugin.GetIpcProvider<Vector3, Vector3, bool, CancellationToken, Task<float?>>("MappingTheRealm.GetPathDistance"),
             async (from, to, fly, token) =>
             {
@@ -89,7 +91,7 @@ internal sealed partial class TravelHost
         {
             var copy = ids.ToArray();
             return RunRouteAsync(nearest.GetContext()?.SourcePlugin?.InternalName, $"PathToNearest{kind}", FormatIds(copy),
-                (nav, token) => nav.PathToNearestActorAsync(copy, kind, token), options);
+                (nav, token) => nav.PathToNearestActorAsync(copy, kind, token, MovementOptions.ResolveInteractionRange(options)), options);
         });
     }
 
@@ -101,10 +103,10 @@ internal sealed partial class TravelHost
             (_, token) => localNavigation.FollowAsync(territory, points, fly, plan, token), options);
     }
 
-    private async Task<List<Vector3>> QueryPathAsync(Vector3 from, Vector3 to, bool fly, CancellationToken token)
+    private async Task<List<Vector3>> QueryPathAsync(Vector3 from, Vector3 to, bool fly, CancellationToken token, bool walkOnly = false, float maxDrop = 0)
     {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
-        return await localNavigation.Pathfind(Position(from), Position(to), fly, request.Token);
+        return await localNavigation.Pathfind(Position(from), Position(to), fly, request.Token, walkOnly: walkOnly, maxDrop: maxDrop);
     }
 
     private string NavigationStatus()

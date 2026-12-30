@@ -6,6 +6,7 @@ using Dalamud.Game.ClientState.Objects.Enums;
 using System.Threading;
 using System.Threading.Tasks;
 using MappingTheRealm.Ground.Build;
+using MappingTheRealm.Ground;
 using MappingTheRealm.IO;
 using MappingTheRealm.Navigation;
 using MappingTheRealm.Navigation.Movement;
@@ -16,7 +17,15 @@ internal sealed class LocalNavigation(TerritoryNavigation manager, RouteFollower
 {
     internal Navigation.Terrain.GroundMeshManager? Ground => manager.Ground;
     internal object AvoidanceAreas => manager.Restrictions;
-    internal bool IsCurrent(MeasuredPath path) => ReferenceEquals(path.Scene, manager.CurrentMap);
+    internal bool IsCurrent(MeasuredPath path) =>
+        ReferenceEquals(path.Scene, manager.CurrentMap) && path.Route is not GroundRoute { Retired: true } &&
+        (path.Route is not GroundRoute { Snapshot: { } snapshot } ||
+            ReferenceEquals(snapshot, manager.Ground?.WalkSnapshot(manager.CurrentKey)));
+    internal bool HasLandingRoom(Vector3 point) =>
+        Ground?.Collision(new Geometry.Aabb(point, point).Expand(3))?.HasLandingRoom(point) == true;
+    internal bool IsSwimSurface(Vector3 point) =>
+        Ground?.Collision(new Geometry.Aabb(point, point).Expand(2)) is { } body &&
+        Transfers.TransferGenerator.InWater(body, point);
     internal bool IsDivePosition(Vector3 position) => manager.Dive?.Divable(position) == true;
     internal bool IsSubmergedLand(Vector3 position) => manager.Dive?.IsSubmergedLand(position) == true;
 
@@ -62,16 +71,19 @@ internal sealed class LocalNavigation(TerritoryNavigation manager, RouteFollower
     }
 
     internal async Task<(Vector2 Origin, int Size, float[] Heights)?> WalkableGridAsync(Vector3 center, float radius, float cellSize,
-        CancellationToken token)
+        float rotation, CancellationToken token)
     {
-        var across = 2 * radius / cellSize;
-        if (!(across is > 0 and <= 1024))
+        var half = MathF.Ceiling(radius / cellSize);
+        if (!(half is > 0 and <= 512))
             throw new ArgumentOutOfRangeException(nameof(cellSize), "The grid must be between 1 and 1024 cells across.");
+        if (!float.IsFinite(rotation))
+            throw new ArgumentOutOfRangeException(nameof(rotation));
         if (manager.CurrentGround is not { } mesh)
             return null;
-        var size = (int)MathF.Ceiling(across) + 1;
-        var origin = new Vector2(MathF.Floor((center.X - radius) / cellSize), MathF.Floor((center.Z - radius) / cellSize)) * cellSize;
-        return (origin, size, await Task.Run(() => mesh.Locator.SampleFloors(origin, size, cellSize, center.Y, token), token));
+        var size = 2 * (int)half;
+        var origin = new PointLocator.SampleFrame(new(center.X, center.Z), rotation).World(-half * cellSize, -half * cellSize);
+        var frame = new PointLocator.SampleFrame(origin, rotation);
+        return (origin, size, await Task.Run(() => mesh.Locator.SampleFloors(frame, size, cellSize, center.Y, token), token));
     }
 
     internal bool? IsLandable(Vector3 point) =>
@@ -138,6 +150,11 @@ internal sealed class LocalNavigation(TerritoryNavigation manager, RouteFollower
 
     internal Vector3? FindLandableFloor(Vector3 position, float halfExtentXZ) =>
         manager.FindPointOnFloor(position, halfExtentXZ, allowUnreachable: false);
+    internal Vector3? FindWalkableInteractionPoint(Vector3 from, Vector3 target) =>
+        Ground?.WalkSnapshot(manager.CurrentKey) is { } mesh
+            ? Navigation.Terrain.GroundRoutes.WalkableInteractionPoint(mesh.World, mesh.Locator, from, target, WalkingPathValidation.ApproachHeight)
+            : null;
+
     internal Vector3? FindNearbyGround(Vector3 position, float halfExtentXZ = 0.75f, float halfExtentY = 1.5f) =>
         manager.FindNearestPointOnMesh(position, halfExtentXZ, halfExtentY);
 
@@ -157,9 +174,6 @@ internal sealed class LocalNavigation(TerritoryNavigation manager, RouteFollower
         {
             if (!IsCurrent(measured)) return false;
             route = measured.Route;
-            if (route is GroundRoute { Retired: true }) return false;
-            if (route is GroundRoute { Snapshot: { } snapshot } && !ReferenceEquals(snapshot, manager.Ground?.WalkSnapshot(manager.CurrentKey)))
-                return false;
             if (!measured.Apply()) return false;
         }
         else
@@ -262,7 +276,7 @@ internal sealed class LocalNavigation(TerritoryNavigation manager, RouteFollower
     }
 
     public async Task<List<Vector3>> Pathfind(Vector3 from, Vector3 to, bool fly, CancellationToken cancellationToken,
-        uint exitRangeId = 0, bool walkOnly = false, bool toInteraction = false)
+        uint exitRangeId = 0, bool walkOnly = false, bool toInteraction = false, float maxDrop = 0)
     {
         var origin = new PathQueryOrigin();
         DateTime meshWait = default;
@@ -299,6 +313,7 @@ internal sealed class LocalNavigation(TerritoryNavigation manager, RouteFollower
         async Task<List<Vector3>> Measure(object scene)
         {
             var pending = toInteraction ? manager.QueryInteractionPath(from, to, exitRangeId, cancellationToken) :
+                walkOnly && maxDrop > 0 && exitRangeId == 0 ? manager.QueryWalkingPath(from, to, maxDrop, cancellationToken) :
                 exitRangeId == 0 && !walkOnly ? manager.QueryOwnGroundPath(from, to, fly, cancel: cancellationToken) :
                 manager.QueryPath(from, to, flying: exitRangeId != 0, externalCancel: cancellationToken, exitRangeId: exitRangeId);
             var route = await pending.ConfigureAwait(false);

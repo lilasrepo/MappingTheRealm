@@ -33,7 +33,7 @@ internal static unsafe class LayoutCapture
             scene.Terrains.Add($"{terrain.Value->PathString}/collision");
 
         HashSet<ulong>? moving = null;
-        ReadOnlySpan<InstanceType> types = [InstanceType.BgPart, InstanceType.CollisionBox, InstanceType.ExitRange,
+        ReadOnlySpan<InstanceType> types = [InstanceType.BgPart, InstanceType.CollisionBox, InstanceType.ExitRange, InstanceType.MapRange,
             InstanceType.PopRange, InstanceType.EventRange, InstanceType.ClientPath, TcLayout.WaterRange];
         foreach (var type in types)
         {
@@ -80,7 +80,13 @@ internal static unsafe class LayoutCapture
                 break;
             case InstanceType.ExitRange:
                 var exit = (ExitRangeLayoutInstance*)instance;
-                scene.ExitRanges.Add(new(key, *instance->GetTransformImpl(), exit->DestInstanceId, exit->TerritoryType));
+                scene.ExitRanges.Add(new(key, *instance->GetTransformImpl(), exit->DestInstanceId, exit->TerritoryType,
+                    exit->ReturnInstanceId, exit->PlayerRunningDirection));
+                break;
+            case InstanceType.MapRange:
+                var area = (MapRangeLayoutInstance*)instance;
+                if (area->TriggerBoxLayoutInstance.ActiveByDefault)
+                    scene.MapRanges.Add(new(key, *instance->GetTransformImpl(), area->TriggerBoxLayoutInstance.Type));
                 break;
             case InstanceType.PopRange:
                 scene.PopRanges[instance->Id.InstanceKey] = instance->GetTransformImpl()->Translation;

@@ -128,7 +128,9 @@ public sealed partial class TerritoryNavigation
             !(Dive is { Count: > 0 } dive && (dive.Divable(from) || dive.Divable(to))))
         {
             var sprintReady = GroundMovement.SprintReady();
-            var canWait = !sprintReady && (GroundMovement.SprintCooldown() > 0 || GroundMovement.Live.RunSpeed >= 7.8f);
+            var cooldown = sprintReady ? 0f : GroundMovement.SprintCooldown();
+            var canWait = !sprintReady && (cooldown > 0 || GroundMovement.Live.RunSpeed >= 7.8f ||
+                TravelPlayer.Mounted && VistaTargets is { } targets && Array.IndexOf(targets, to) >= 0);
             rideAround |= TravelPlayer.Mounted;
             if (ActiveVistaCrossing?.Goal != to && TravelPlayer.RideSpeed is { } mountSpeed)
             {
@@ -159,7 +161,7 @@ public sealed partial class TerritoryNavigation
                 load.Token.ThrowIfCancellationRequested();
                 if (route.Count > 0)
                 {
-                    if (route is GroundRoute last) last.SprintIsLastResort = true;
+                    if (route is GroundRoute last) last.SprintIsLastResort = last.NeedsSprintWait(cooldown);
                     LogInfo("Ground route found with Sprint available at takeoff");
                     return route;
                 }
@@ -171,7 +173,7 @@ public sealed partial class TerritoryNavigation
                 load.Token.ThrowIfCancellationRequested();
                 if (route.Count > 0)
                 {
-                    if (canWait && route is GroundRoute last) last.SprintIsLastResort = true;
+                    if (canWait && route is GroundRoute last) last.SprintIsLastResort = last.NeedsSprintWait(cooldown);
                     LogInfo($"Own ground route found after retry with {exhausted?.Length ?? 0} exhausted transfers excluded");
                     return route;
                 }
@@ -188,10 +190,27 @@ public sealed partial class TerritoryNavigation
         return path;
     }
 
+    // path that can be followed without jumping; drops are only available if transfers are enabled in settings
+    internal async Task<List<Waypoint>> QueryWalkingPath(Vector3 from, Vector3 to, float maxDrop, CancellationToken cancel)
+    {
+        var load = _active;
+        if (maxDrop > 0 && NavigationPreferences.Current.Ground.AllowJumps && !TravelPlayer.Mounted && !MountAccess.RidingBorrowedMount() &&
+            !(Dive is { Count: > 0 } dive && (dive.Divable(from) || dive.Divable(to))))
+        {
+            var query = new GroundRouteQuery(this, from, to, false, null, null, null, null) { DropsOnly = maxDrop };
+            var route = await RunExclusive(load, query.Execute, cancel).ConfigureAwait(false);
+            load!.Token.ThrowIfCancellationRequested();
+            if (route.Count > 0) return route;
+        }
+        cancel.ThrowIfCancellationRequested();
+        return await QueuePath(load, new(from, to, false, 0, null, 0, 0, false), cancel).ConfigureAwait(false);
+    }
+
     private sealed class GroundRouteQuery(TerritoryNavigation manager, Vector3 from, Vector3 to, bool sprintReady, GroundPreviewReport? report,
         MeshSnapshot? excludedSnapshot, FailedTransfer[]? excluded, FailedTransfer[]? failedForRest, float? rideSpeed = null)
     {
         internal MeshSnapshot? MissingGoal { get; private set; }
+        internal float? DropsOnly { get; init; } // if set, never jump, and don't drop further than this
 
         public List<Waypoint> Execute(CancellationToken cancel)
         {
@@ -278,6 +297,9 @@ public sealed partial class TerritoryNavigation
                 if (rideSpeed.HasValue)
                     return GroundRoutes.FindRide(world, locator, GroundRoutes.NewSearch(), from, to, blocked,
                         scene.Ground!.Collision, GroundTiles.Body, physics, rates!, rejected, maxDrop, cancel);
+                if (DropsOnly is { } dropLimit)
+                    return GroundRoutes.FindRoute(world, locator, GroundRoutes.NewSearch(), from, to, blocked, true, scene.Ground!.Collision,
+                        GroundTiles.Body, physics, rates!, cancel, rejected, MathF.Min(maxDrop, dropLimit), dropsOnly: true);
                 var crossing = manager.ActiveVistaCrossing;
                 var vistaWalk = crossing?.Goal == to;
                 var jumps = !vistaWalk && NavigationPreferences.Current.Ground.AllowJumps;
@@ -289,6 +311,8 @@ public sealed partial class TerritoryNavigation
                     scene.Ground!.Collision, GroundTiles.Body, physics, rates!, rejected, maxDrop,
                     fromRest, sprintReady, cancel, scene.Ground.CollisionVersion, search);
                 if (ReferenceEquals(world, snapshot.World)) manager.ReturnSearch(search);
+                if (vistaWalk && found.Found && found.Points.Length > 0 && !crossing!.CanStartWalk(from, found.Points[0]))
+                    return new(false, "unsupported descent to the walking path", [], 0, found.Stats, [], [], 0);
                 if (found.Found) return found;
                 if (vistaWalk && crossing != null && ReferenceEquals(crossing.Source, world) &&
                     (!crossing.SlideLanding.HasValue || NavigationPreferences.Current.Ground.AllowJumps && crossing.DropDepth <= maxDrop))

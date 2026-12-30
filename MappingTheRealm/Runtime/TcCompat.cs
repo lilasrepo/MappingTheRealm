@@ -65,6 +65,14 @@ internal struct ExitRangeLayoutInstance
     [FieldOffset(0x00)] public TriggerBoxLayoutInstance TriggerBoxLayoutInstance;
     [FieldOffset(0x86)] public ushort TerritoryType;
     [FieldOffset(0x8C)] public uint DestInstanceId;
+    [FieldOffset(0x90)] public uint ReturnInstanceId;
+    [FieldOffset(0x94)] public float PlayerRunningDirection;
+}
+
+[StructLayout(LayoutKind.Explicit, Size = 0xA0)]
+internal struct MapRangeLayoutInstance
+{
+    [FieldOffset(0x00)] public TriggerBoxLayoutInstance TriggerBoxLayoutInstance;
 }
 
 [StructLayout(LayoutKind.Explicit, Size = 0x90)]
