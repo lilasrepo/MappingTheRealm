@@ -18,7 +18,7 @@ internal static class L
 
     internal static void Select(string language)
     {
-        if (string.IsNullOrEmpty(language)) language = Svc.PluginInterface.UiLanguage;
+        if (string.IsNullOrEmpty(language)) language = Svc.PluginInterface.UiLanguage is "zh" ? "tw" : Svc.PluginInterface.UiLanguage; // TC: Dalamud reports "zh" on a Traditional Chinese Windows when no language was chosen
         var code = language.ToLowerInvariant() switch
         {
             "tw" or "zh-tw" or "zh-hant" or "zh-hk" => "zh-Hant",
