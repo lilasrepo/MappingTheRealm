@@ -13,6 +13,7 @@ internal sealed class WorldDiagnostics : IDisposable
 {
     private readonly ShutdownPlan lifetime = new();
     private readonly WorldOverlay overlay;
+    internal WorldOverlay Overlay => overlay;
     private readonly CollisionInspector collisions;
     private readonly NavigationInspector navigation;
     private readonly DebugRoutePlanner planner;
@@ -88,7 +89,10 @@ internal sealed class WorldDiagnostics : IDisposable
                 ground.DrawWorld(session.Follower.Waypoints.Count > 0 ? session.Follower.Waypoints :
                     plannerVisible ? planner.PreviewRoute : ground.PreviewRoute);
             else
+            {
                 ground.ReleaseInactive();
+                ground.DrawFishingStands();
+            }
             navigation.DrawActiveVoxelOverlays();
             collisions.Flush();
             planner.DrawWorld(plannerVisible);
@@ -136,6 +140,7 @@ internal sealed class WorldDiagnostics : IDisposable
         if ((fixedStart ?? Svc.Objects.LocalPlayer?.Position) is not { } startPosition) return;
         var accent = ImGui.GetColorU32(WorldTravelTheme.Route);
         var pride = WorldTravelTheme.IsPride(ThemePart.Route);
+        var display = NavigationPreferences.Current.Display;
         var firstLine = overlay.LineCount;
         var ink = ImGui.GetColorU32(WorldTravelTheme.Card);
         var light = ImGui.GetColorU32(WorldTravelTheme.TextPrimary);
@@ -143,7 +148,11 @@ internal sealed class WorldDiagnostics : IDisposable
         var waypoints = points as IReadOnlyList<Waypoint>;
         var start = overlay.Vertex(startPosition + lift);
         var end = start;
-        for (int pass = 0; pass < 2; pass++)
+        // Measure route distance from the first waypoint so the trail doesn't slide along as the player moves.
+        var travelled = first < points.Count ? -Vector3.Distance(startPosition, position(points[first])) : 0;
+        var trail = display.RouteStyle == RouteStyle.Line ? null :
+            new RouteTrail(overlay, display.RouteStyle, display.TrailDensity, travelled, pride ? WorldTravelTheme.RainbowColor : _ => accent, ink, light);
+        for (int pass = trail == null ? 0 : 1; pass < 2; pass++)
         {
             end = start;
             for (int i = first; i < points.Count; i++)
@@ -152,7 +161,10 @@ internal sealed class WorldDiagnostics : IDisposable
                 end = overlay.Vertex(position(points[i]) + lift);
                 var arc = waypoints != null && i > 0 &&
                     (waypoints[i - 1].Transfer != null || waypoints[i].Type == WaypointKind.ClientPathEnd);
-                overlay.RouteSegment(from, end, arc, pass == 0, pride ? null : accent, ink, light);
+                if (trail != null)
+                    trail.Segment(from, end, arc);
+                else
+                    overlay.RouteSegment(from, end, arc, pass == 0, pride ? null : accent, ink, light);
             }
             if (pride && pass == 0) overlay.FillRouteGradient(firstLine, WorldTravelTheme.RainbowColor);
         }
@@ -181,9 +193,11 @@ internal sealed class WorldDiagnostics : IDisposable
 
     internal void DrawOverlays()
     {
-        UiWidgets.SwitchRow("Hide behind scene geometry", ref overlay.OccludeByScene);
+        var prefs = NavigationPreferences.Current;
+        var changed = UiWidgets.SwitchRow(L.T("Hide behind scene geometry"), ref prefs.Display.OccludeByScene);
         using (ImRaii.Disabled(overlay.ResolutionScaled))
-            UiWidgets.SwitchRow("Hide behind the game UI", ref overlay.HideBehindGameUI,
-                overlay.ResolutionScaled ? "UI masking requires the game and UI to render at the same resolution." : null);
+            changed |= UiWidgets.SwitchRow(L.T("Hide behind the game UI"), ref prefs.Display.HideBehindGameUI,
+                overlay.ResolutionScaled ? L.T("UI masking requires the game and UI to render at the same resolution.") : null);
+        if (changed) prefs.NotifyModified();
     }
 }

@@ -22,7 +22,7 @@ public sealed partial class WorldOverlay : IDisposable
     private bool prepared, submitted, occlusion, hideUI, haveDepth;
 
     private readonly List<(Vector3 From, Vector3 To, uint Color, int Width)> lines = [];
-    private readonly List<(Vector3 Center, float Radius, uint Color)> circles = [];
+    private readonly List<(Vector3 Center, float Radius, uint Color, OverlayShape Shape)> circles = [];
     private MeshStream<OverlayPrimitive>? primitives;
     private int primitiveCapacity;
     private Vector2 offset;
@@ -30,8 +30,6 @@ public sealed partial class WorldOverlay : IDisposable
     public Vector2 ViewportSize { get; private set; }
     public Matrix4x4 ViewProj { get; private set; }
 
-    internal bool OccludeByScene = true;
-    internal bool HideBehindGameUI = true;
     public bool ResolutionScaled => haveDepth && depth.Size != ViewportSize;
 
     public WorldOverlay()
@@ -72,8 +70,9 @@ public sealed partial class WorldOverlay : IDisposable
         CaptureCamera();
         offset = ImGuiHelpers.MainViewport.Pos;
         haveDepth = pipeline != null && depth.Update(render);
-        occlusion = OccludeByScene && haveDepth;
-        hideUI = HideBehindGameUI && !ResolutionScaled;
+        var display = NavigationPreferences.Current.Display;
+        occlusion = display.OccludeByScene && haveDepth;
+        hideUI = display.HideBehindGameUI && !ResolutionScaled;
     }
 
     private unsafe void CaptureCamera()
@@ -178,7 +177,7 @@ public sealed partial class WorldOverlay : IDisposable
             foreach (var line in lines)
                 primitives.Write(new(line.From - origin, line.To - origin, line.Width * 0.5f, line.Color));
             foreach (var point in circles)
-                primitives.Write(new(point.Center - origin, point.Center - origin, point.Radius, point.Color));
+                primitives.Write(new(point.Center - origin, point.Center - origin, point.Radius, point.Color, (float)point.Shape));
         }
         finally { primitives.End(); }
         effect.DrawPrimitives(render, primitives);

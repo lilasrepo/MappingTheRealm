@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using MappingTheRealm.IO;
@@ -27,9 +28,25 @@ internal sealed partial class GameFishingMap(NavigationSession session, TravelUI
 
     internal void Draw()
     {
+        BeginOverlay();
         try { DrawMap(); }
-        finally { remotePaths.EndFrame(); }
+        finally
+        {
+            ImGui.End();
+            remotePaths.EndFrame();
+        }
         tools.DrawSelection();
+    }
+
+    private static void BeginOverlay()
+    {
+        ImGuiHelpers.ForceNextWindowMainViewport();
+        ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos);
+        ImGui.SetNextWindowSize(ImGuiHelpers.MainViewport.Size);
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.Begin("##MtrAreaMap", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoBackground |
+            ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoDocking |
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus);
     }
 
     private unsafe void DrawMap()

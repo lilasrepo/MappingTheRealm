@@ -36,6 +36,8 @@ internal sealed class DisplayPreferences
     internal bool DetailedStatusHud;
     internal bool UseDtrBar;
     internal bool ShowWaypoints;
+    internal RouteStyle RouteStyle;
+    internal float TrailDensity = RouteTrail.MaxDensity;
     internal bool ShowCollision;
     internal bool ShowFishingOnGameMap;
     internal bool ShowExploration;
@@ -44,6 +46,8 @@ internal sealed class DisplayPreferences
     internal bool ShowReachable;
     internal int SearchKey;
     internal bool ShowFishingInWorld;
+    internal bool OccludeByScene = true;
+    internal bool HideBehindGameUI = true;
 
     internal bool ShowGuideOnMap(uint territory, long guideStarted, long previewSelected, IReadOnlyList<CoreTravelStep> preview)
     {
@@ -80,7 +84,8 @@ internal readonly record struct RemoteWalkSettings(uint[] Disabled, bool Jumps, 
 
 internal sealed class GroundPreferences
 {
-    internal RemoteWalkSettings CaptureRemoteWalks(bool useJumps = true) => new([.. DisabledTerritories], useJumps && AllowJumps, SearchWorkerCount);
+    internal RemoteWalkSettings CaptureRemoteWalks(bool useJumps = true, bool jumpsRequested = false) =>
+        new([.. DisabledTerritories], useJumps && (jumpsRequested || AllowJumps), SearchWorkerCount);
 
     internal bool AutoBuildFishing;
     internal HashSet<uint> DisabledTerritories = [];
@@ -114,4 +119,5 @@ internal sealed class GroundPreferences
         Speed = BuildThreads <= 0 || BuildThreads == HalfWorkerCount ? BuildSpeed.Balanced : BuildSpeed.Custom;
 
     internal bool ReleaseMemoryAfterBuild;
+    internal bool DisableLimits;
 }
